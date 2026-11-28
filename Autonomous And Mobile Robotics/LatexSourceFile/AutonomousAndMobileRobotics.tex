@@ -2497,6 +2497,57 @@ and the covariance of the measurement noise (the noises of different landmarks b
 \end{pmatrix}.
 \end{equation}
 At this point, we just apply the Kalman filter (since the model is linear, the EKF reduces to the standard KF).
-
-\input{formula_sheet.tex}
+\chapter{Motion Planning}
+\section{Introduction}
+By \textit{motion planning}, we mean the procedure of defining the path that a robot should travel to reach a certain configuration while avoiding the obstacles in the environment. The ability to plan motions, given a high-level description of the task and geometric information about the space, is fundamental to define an \textbf{autonomous} robot.
+\subsection{The Canonical Problem}
+We start by modeling the environment in which we will describe the various algorithms. We denote by $\mathcal B$ our robot, which can be a single rigid body (such as a mobile robot) or a kinematic chain (such as a manipulator with fixed base). The motion planning problem refers to a general robot, hence it is not restricted to mobile-base robots (such as the ones seen in previous chapters). In particular, $\mathcal B(\q)\subset \mathcal W$ denotes the set of points in the workspace $\mathcal W$ occupied by the robot, hence it depends on the current configuration $\q$.\begin{quotation}
+    \noindent\textbf{Example}: A circular robot of radius $r$ moving on a plane, described by $\q=(x',y')$, occupies the area $\mathcal B(\q)=\{(x,y)\in\R^2 \ :  \ (x - x')^2 + (y - y')^2 \le r^2\}$.
+\end{quotation} 
+From now on, we will assume that the robot is \textbf{free-flying}: it can move in the configuration space $\mathcal C$, realizing any velocity at any configuration, hence it is not subject to \textit{any kinematic constraint}. 
+The workspace $\mathcal W$ is (in the majority of cases) $\R^2$ (for planar robots) or $\R^3$ (for spatial robots). We define the \textbf{obstacles} as a set of \textit{fixed rigid bodies} contained in $\mathcal W$:\begin{equation}
+    \mathcal O_1,\dots,\mathcal O_p\subset \mathcal W 
+\end{equation}
+We assume that the positions of the obstacles are known. The obstacles describe the area/volume of the workspace they occupy, hence they are sets defined implicitly by equations or inequalities.\begin{boxdefinition}{Canonical Motion Planning Problem}{}
+    Given a start configuration $\q_s$ and a goal configuration $\q_g$ in $\mathcal C$, we want to plan a safe path that connects $\q_s$ to $\q_g$ without causing any collision between the \textit{fixed} obstacles $\mathcal O_1,\dots,\mathcal O_p$ and the robot $\mathcal B(\q)$.
+\end{boxdefinition}
+\noindent A path $\q_d:[s_i,s_f]\to\mathcal C$, with $\q_d(s_i)=\q_s$ and $\q_d(s_f)=\q_g$, is \textbf{safe} if\begin{equation}
+    \forall s\in [s_i,s_f], \quad \mathcal B(\q_d(s))\cap\left(\bigcup_{j=1}^p \mathcal O_j\right)=\emptyset.
+\end{equation}
+We will start by defining our robot as a single rigid body. If the points occupied by the robot when $\q=0$ are $\mathcal B_0$, then $\mathcal B(\q)$ is defined by a rigid transformation of $\mathcal B_0$:\begin{equation}
+    \mathcal B(\q)=\{ R(\q)\mathbf p+\mathbf t(\q) \ | \ \mathbf p\in \mathcal B_0\},\quad \begin{matrix}
+        \mathbf t(\q)\in\R^N\\ R(\q)\in SO(N)
+    \end{matrix}
+\end{equation}
+with $N=2,3$ depending on the settings. The canonical problem can also be extended to include:\begin{itemize}
+    \item moving obstacles,
+    \item online planning (unknown environment),
+    \item kinematic constraints,
+    \item manipulation planning (contact with the environment).
+\end{itemize}
+The motion planning problem is formulated in the \textit{configuration space}, where the robot is represented by a point $\q\in\mathcal C$. An obstacle $\mathcal O_i$ is represented in the configuration space by the $\mathcal C$-obstacle, defined as:\begin{equation}
+    \mathcal C \mathcal O_i = \{\q\in\mathcal C \ : \ \mathcal B(\q)\cap\mathcal O_i\ne\emptyset\}
+\end{equation}
+so it contains all the configurations where the robot collides with the obstacle $\mathcal O_i$. The union of all the $\mathcal C$-obstacles defines the \textit{forbidden region} in the configuration space, where the robot collides with one or more obstacles:\begin{equation}
+    \mathcal C \mathcal O=\bigcup_{i=1}^p\mathcal C \mathcal O_i.
+\end{equation}
+The complement of $\mathcal C \mathcal O$ is the \textbf{free configuration space} $\mathcal C_{\text{free}}$, hence a path is considered safe if it is completely contained in $\mathcal C_{\text{free}}$.\begin{equation}
+    \mathcal C_{\text{free}}=\mathcal C \setminus \mathcal C\mathcal O.
+\end{equation}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/safe_path.pdf}
+\end{figure}
+$\mathcal C_{\text{free}}$ may be composed of several \textit{disconnected components}; in such a case, a safe path between two configurations may not exist.
+\begin{boxobservation}{}{}
+    For a disk (or sphere) robot and polygonal (or polyhedral) obstacles, the $\mathcal C$-obstacles grow isotropically with respect to the workspace obstacles, and are generalized polygons (or polyhedra).
+\end{boxobservation}
+\begin{boxobservation}{}{}
+    For a translating polygonal (or polyhedral) robot and polygonal (or polyhedral) obstacles, the $\mathcal C$-obstacles grow anisotropically with respect to the workspace obstacles, and are polygons (or polyhedra).
+\end{boxobservation}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/istropical.eps}
+\end{figure}
 \end{document}
+\input{formula_sheet.tex}

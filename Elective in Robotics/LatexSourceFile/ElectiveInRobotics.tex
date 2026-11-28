@@ -3056,4 +3056,249 @@ As for the evolution of the cart position, there is a recoil of $4.6$ cm to the 
     \item The upright pole diverges at rate $\lambda\approx5.3\text{ s}^{-1}$, faster than on a fixed pivot.
 \end{itemize}
 \subsection{The Two-Link Pendulum}
+The double pendulum configuration is described by two angles $\q=(q_1 \ q_2)^\top$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/double_pendulum.png}
+\end{figure}
+We can derive two underactuated systems, the \textit{pendubot} (joint 1 is actuated, joint 2 is passive), and the \textit{acrobot} (joint 1 is passive, joint 2 is actuated). The dynamic model is identical for the two systems, only the input matrix $B$ differs. The inertia matrix is the following:\begin{equation}
+    M(\q)=\begin{pmatrix}
+        I_1+m_1l_{c1}^2+I_2+m_2(l_1^2+l_{c2}^2+2l_1l_{c2}\cos q_2)&I_2+m_2(l_{c2}^2+l_1l_{c2}\cos q_2)\\
+        I_2+m_2(l_{c2}^2+l_1l_{c2}\cos q_2)& I_2+m_2l_{c2}^2
+    \end{pmatrix}.
+\end{equation}
+Let's denote:\begin{align}
+    a&=g(m_1l_{c1}+m_2l_1)\\
+    b&=gm_2l_{c2}
+\end{align}
+the potential energy is\begin{equation}
+    \mathcal V = -a\cos q_1-b\cos(q_1+q_2) 
+\end{equation}
+hence the gravity vector is\begin{equation}
+    \mathbf G(\q)=\frac{\partial \mathcal V}{\partial \q}=\begin{pmatrix}
+        a\sin q_1+b\sin (q_1+q_2) \\
+        b\sin(q_1+q_2) 
+    \end{pmatrix}.
+\end{equation}
+The centrifugal and Coriolis terms are derived from $M(\q)$:\begin{equation}
+    \mathbf h(\q,\dq)=\begin{pmatrix}
+         -m_2l_1l_{c2}\sin q_2(2\dot q_1\dot q_2+\dot q_2^2)\\
+         m_2l_1l_{c2}\sin q_2\dot q_1^2
+    \end{pmatrix}
+\end{equation} 
+For the acrobot the nonconservative forces are:\begin{equation}
+    \mathbf Q_{\text{acro}}=B\tau=\begin{pmatrix}
+        0\\1
+    \end{pmatrix}\tau=\begin{pmatrix}
+        0 \\\tau
+    \end{pmatrix}
+\end{equation}
+for the pendubot:\begin{equation}
+    \mathbf Q_{\text{pend}}=B\tau=\begin{pmatrix}
+        1\\0
+    \end{pmatrix}\tau=\begin{pmatrix}
+        \tau \\0
+    \end{pmatrix}.
+\end{equation}
+The equations of motion are:\begin{equation}
+    M(\q)\ddq+\mathbf h(\q,\dq)+\mathbf G(\q)=B\tau.
+\end{equation}
+The rate of change of total mechanical energy equals
+the power delivered by the motor:\begin{itemize}
+    \item pendubot: $\dot E =\tau\dot q_1$,
+    \item acrobot: $\dot E =\tau\dot q_2$.
+\end{itemize}
+Consider the momentum, for the first coordinate, where $\mathcal L=\mathcal T-\mathcal V$ is the Lagrangian:\begin{equation}
+    p_1=\frac{\partial\mathcal L}{\partial \dot q_1}=M_{11}(q_2)\dot q_1+M_{12}(q_2)\dot q_2
+\end{equation}
+the first Euler-Lagrange equation is:\begin{equation}
+    \frac{d}{dt}\left(\frac{\partial \mathcal{L}}{\partial \dot{q}_1}\right) - \frac{\partial \mathcal{L}}{\partial q_1} = Q_1
+\end{equation}
+if we differentiate $p_1$ we get\begin{equation}
+    \dot p_1=\frac{d}{dt}\left(\frac{\partial\mathcal L}{\partial \dot q_1}\right)
+\end{equation}
+we substitute in the Euler-Lagrange equation:\begin{equation}
+    \dot{p}_1 - \frac{\partial \mathcal{L}}{\partial q_1} = Q_1 \implies \dot{p}_1 = \frac{\partial \mathcal{L}}{\partial q_1} + Q_1
+\end{equation}
+$\frac{\partial \mathcal{L}}{\partial q_1}$ is:\begin{equation}
+    \frac{\partial \mathcal{L}}{\partial q_1} = \frac{\partial\mathcal  T}{\partial q_1} - \underbrace{\frac{\partial \mathcal V}{\partial q_1}}_{G_1}
+\end{equation}
+the kinetic energy does not depend on $q_1$, hence:\begin{equation}
+    \boxed{\dot{p}_1 = -G_1 + Q_1}.
+\end{equation}
+\begin{boxobservation}{}{}
+$p_1$ is the total angular momentum of the two-link system about the fixed
+ground hinge. Its rate of change is determined by the gravitational moment
+and any torque applied at the ground hinge. The elbow motor is internal
+and cannot change the total angular momentum directly.
+\end{boxobservation}
+\noindent Let's analyze the \textit{natural equilibria} $(\tau=0)$, these are the solutions of $\mathbf G(\q)=\mathbf 0$:\begin{align}
+    &G_2=0\implies \sin(q_1+q_2)=0\implies q_1+q_2\in \{0,\pi\}\\
+    &G_1=0\implies a\sin q_1=0\implies q_1\in \{0,\pi\}
+\end{align} 
+hence also $q_2\in\{0,\pi\}$. So there are four natural equilibria, as shown in Figure \ref{double_pendulum_equilibria}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/double_pendulum_equilibria.eps}
+    \caption{The four natural equilibria of the double pendulum.}
+    \label{double_pendulum_equilibria}
+\end{figure}
+\noindent The Hessian of the potential energy, that is the \textit{stiffness of the gravity} is:\begin{equation}
+    K(\q)=\frac{\partial^2\mathcal V}{\partial \q^2}=\begin{pmatrix}
+a \cos q_1 + b \cos(q_1 + q_2) & b \cos(q_1 + q_2) \\
+b \cos(q_1 + q_2) & b \cos(q_1 + q_2)
+\end{pmatrix}
+\end{equation}
+with the determinant being\begin{equation}
+    \det K = ab\cos q_1\cos(q_1+q_2).
+\end{equation}
+Let's see which of these equilibria are stable, this can be seen from the determinant and the diagonal entries of $K(\q_e)$:\begin{itemize}
+    \item $q_1=q_2=0\implies \det K=ab$, the matrix is positive definite, this is a stable equilibrium, 0 natural modes are unstable.
+    \item $q_1=0, q_2=\pi\implies \det K=-ab$, the matrix has one positive eigenvalue and one negative, 1 natural mode is unstable.
+    \item $q_1=\pi, q_2=\pi\implies \det K=-ab$, the matrix has one positive eigenvalue and one negative, 1 natural mode is unstable.
+    \item $q_1=\pi, q_2=0\implies \det K=ab$, the matrix is negative definite, this is an unstable equilibrium, 2 natural modes are unstable.
+\end{itemize}
+The inertia matrix determines how rapidly perturbations grow, but not how many unstable modes exist. Let's now analyze the \textbf{forced equilibria}, with two actuators any configuration can be held in equilibrium, with only one actuator a constant torque can hold only some configurations, but far fewer than for an arm with two motors.\bigskip 
+
+\noindent Consider the \textit{pendubot}, we can't apply directly a torque on $q_2$, so $G_2$ must be zero, hence:\begin{equation}\label{eq_pendu_1}
+    q_1+q_2\in \{0,\pi\}
+\end{equation}
+and $G_1$ must be balanced by $\tau$:\begin{equation}
+    a\sin q_1+b\underbrace{\sin(q_1+q_2)}_0=\tau\implies \tau_e=a\sin q_1
+\end{equation}
+these equilibria are easy to visualize, the first link can be at any angle, while the second link must point upward or downward. The configurations that require the highest torque to be held are at $q_1=\pm\frac{\pi}{2}$ (horizontal link).
+Now consider the \textit{acrobot}, in this case it is the first component of the gravity vector that must be zero:\begin{equation}
+     a\sin q_1+b\sin (q_1+q_2)=0
+\end{equation}
+this means that $q_1$ and $q_2$ should satisfy the following relation:\begin{equation}\label{eq_acro_1}
+    \tan q_1=-\frac{b\sin q_2}{a+b\cos q_2}
+\end{equation}
+this defines a curve in the configuration space, the second term of $\mathbf G(\q)$ must be sustained by the actuator's torque:\begin{equation}\label{eq_acro_2}
+    \tau_e=b\sin(q_1+q_2).
+\end{equation}
+For any value of $q_2$, there exists a forced equilibrium\footnote{
+    This does not mean that any value of $q_2$ can be stabilized with a controller.
+}, this can be seen by fixing $q_2^*$ and solving Equations \eqref{eq_acro_1} and \eqref{eq_acro_2} to find the respective value of $q_1$ and the necessary torque $\tau_e$. For $q_1$ instead, only a certain subset of $[-\pi,\pi]$ can be a forced equilibrium, it can be proved that $q_1$ can be a forced equilibrium if and only if\begin{equation}\label{eq_acro_3}
+    |\sin q_1|\le \frac{b}{a}.
+\end{equation}
+\textbf{Physical interpretation}: If you tilt the first link beyond this critical angle (for example horizontally to $q_1^* = \frac{\pi}{2}$), not even rotating the second link completely to the opposite side will allow its center of gravity to counterbalance the gravitational moment of the first link. The system will inevitably fall. Clearly, if $a=b$, then any $q_1$ satisfies Equation \eqref{eq_acro_3}. 
+
+Now let's analyze which of these forced equilibria are stable.
+\begin{boxproposition}{Stable Forced Equilibria of the Double Pendulum}{}
+    For both the acrobot and the pendubot, a forced equilibrium is stable if and only if \begin{equation}
+        \cos q_1>0, \quad \cos(q_1+q_2)>0
+    \end{equation}
+    that is realized when \textit{both links} point below the horizontal.
+\end{boxproposition}
+\noindent\textit{Proof}: This can be seen by considering the gravity stiffness matrix $K$:
+$$K=\begin{pmatrix}
+a \cos q_1 + b \cos(q_1 + q_2) & b \cos(q_1 + q_2) \\
+b \cos(q_1 + q_2) & b \cos(q_1 + q_2)
+\end{pmatrix}$$
+the equilibrium is stable if $K$ is positive definite, hence its determinant and the last diagonal entry must be positive:\begin{align}
+    &K_{22}=b \cos(q_1 + q_2)>0\implies \cos(q_1 + q_2)>0\\
+    &\det K = ab\cos q_1\underbrace{\cos(q_1+q_2)}_{\text{must be }>0}>0\implies \cos q_1>0.
+\end{align}
+\hfill$\blacksquare$
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/unstable_forced_pend.eps}
+\end{figure}
+\noindent Now we plot on the plane $[-\pi,\pi]^2$ (that is a naive representation of the configuration space) the curves that define the forced equilibrium points. For the pendubot we consider the pairs $(q_1,q_2)$ that satisfy Equation \eqref{eq_pendu_1}. The plot is shown in Figure \ref{fig:forced_pendubot}, the red solid line represents the stable equilibria. For the acrobot the equilibria are shown in Figure \ref{fig:forced_acrobot}, these are the points that satisfy Equation \eqref{eq_acro_1}.
+
+\begin{figure}[H]
+    \centering
+    % --- Prima immagine (sinistra) ---
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}[scale=0.7]
+        \begin{axis}[axis equal image,xmin=-pi,xmax=pi,ymin=-pi,ymax=pi,
+        xtick={-pi,0,pi},ytick={-pi,0,pi},xticklabels={$-\pi$,0,$\pi$},yticklabels={$-\pi$,0,$\pi$},
+        xlabel=$q_1$,ylabel=$q_2$,grid=both,no markers,samples=2]
+        \addplot[blue,dashed,domain=-pi:-pi/2]{-x};
+        \addplot[blue,dashed,domain=pi/2:pi]{-x};
+        \addplot[blue,dashed,domain=0:pi]{pi-x};
+        \addplot[blue,dashed,domain=-pi:0]{-pi-x};
+        \addplot[red,thick,domain=-pi/2:pi/2]{-x};
+        \end{axis}
+        \end{tikzpicture}
+        \caption{Forced equilibria of the pendubot.}
+        \label{fig:forced_pendubot}
+    \end{subfigure}
+    \hfill % Spazio elastico tra le due figure
+    % --- Seconda immagine (destra) ---
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \def\f{-rad(atan(0.736*sin(deg(x))/(2.943+0.736*cos(deg(x)))))}
+        \begin{tikzpicture}[scale=0.7]
+        \begin{axis}[axis equal image,xmin=-pi,xmax=pi,ymin=-pi,ymax=pi,
+        xtick={-pi,0,pi},ytick={-pi,0,pi},xticklabels={$-\pi$,0,$\pi$},yticklabels={$-\pi$,0,$\pi$},
+        xlabel=$q_1$,ylabel=$q_2$,grid=both,no markers,samples=100]
+        \addplot[blue,dashed,domain=-pi:-1.824]({\f},{x});
+        \addplot[blue,dashed,domain=1.824:pi]({\f},{x});
+        \addplot[blue,dashed,domain=0:pi]({\f+pi},{x});
+        \addplot[blue,dashed,domain=-pi:0]({\f-pi},{x});
+        \addplot[red,thick,domain=-1.824:1.824]({\f},{x});
+        \end{axis}
+        \end{tikzpicture}
+        \caption{Forced equilibria of the acrobot. The reference values are $a=2.943$ and $b = 0.736$.}
+        \label{fig:forced_acrobot}
+    \end{subfigure}
+    \caption{Forced equilibrium curves in the configuration space.}
+    \label{fig:forced_equilibria}
+\end{figure}
+Now let's linearize the model about the equilibria $(0,0)$ and $(0,\pi)$ (we use numbers instead of symbols with an arbitrary choice of the dynamic parameters). Since $\mathbf h$ is quadratic in $\dq$, the linearized model is $M_e\delta\ddq+K_e\delta\q=B\delta\tau$, where $M_e$ and $K_e$ depend on the equilibrium:\begin{align}
+    (0,0):&\quad {M}_e = \begin{pmatrix} 0.135 & 0.0375 \\ 0.0375 & 0.015 \end{pmatrix}, \qquad {K}_e = \begin{pmatrix} 3.679 & 0.736 \\ 0.736 & 0.736 \end{pmatrix}\\
+    (0,\pi):&\quad {M}_e = \begin{pmatrix} 0.045 & -0.0075 \\ -0.0075 & 0.015 \end{pmatrix}, \qquad {K}_e = \begin{pmatrix} 2.207 & -0.736 \\ -0.736 & -0.736 \end{pmatrix}
+\end{align}
+We have to compute:\begin{equation}
+    \mathbf b=M_e^{-1}B=\begin{cases}
+        \begin{pmatrix}
+            24.2\\-60.6
+        \end{pmatrix}&\text{ pendubot at }(0,0)\\ \\
+         \begin{pmatrix}
+            -60.6\\218.2
+        \end{pmatrix}&\text{ acrobot at }(0,0)\\ \\
+        \begin{pmatrix}
+            24.2\\12.1
+        \end{pmatrix}&\text{ pendubot at }(0,\pi)\\ \\
+         \begin{pmatrix}
+            12.1\\72.7
+        \end{pmatrix}&\text{ acrobot at }(0,\pi)
+    \end{cases}
+\end{equation}
+the linearized model $\delta\ddq=-M_e^{-1}K_e\delta\q+\mathbf b\delta\tau$ is\begin{equation}
+    \delta\ddq=\begin{pmatrix}
+        -44.6&26.8\\62.4&-115.9 
+    \end{pmatrix}\delta\q+\mathbf b\delta\tau\quad\text{at }(0,0),\qquad
+    \delta\ddq=\begin{pmatrix}
+        -44.6&26.8\\26.8&62.4 
+    \end{pmatrix}\delta\q+\mathbf b\delta\tau\quad\text{at }(0,\pi).
+\end{equation}
+Both entries of $\mathbf b$ are nonzero: the single motor accelerates both joints at
+once, in opposite senses at $(0,0)$ and in the same sense at $(0,\pi)$.\bigskip
+
+ 
+In an underactuated two-link manipulator, the actuator influences the unactuated (passive) joint exclusively through the off-diagonal inertial coupling term:
+\[
+M_{12}(q_2) = I_2 + m_2 l_{c2}^2 + m_2 l_1 l_{c2} \cos q_2.
+\]
+Starting from rest and neglecting gravity, an acceleration $\ddot{q}_1$ imposed on the actuated shoulder joint induces an acceleration at the passive elbow joint given by $\ddot{q}_2 = -\frac{M_{12}(q_2)}{M_{22}} \ddot{q}_1$, where $M_{22} = I_2 + m_2 l_{c2}^2 > 0$. Depending on the elbow angle $q_2$ and the mechanical design, the dynamic coupling exhibits the following regimes:
+
+\begin{itemize}
+    \item \textbf{Extended arm ($q_2 = 0$):} The coupling term $M_{12}(q_2)$ is strictly positive. Consequently, $\ddot{q}_2$ has the opposite sign of $\ddot{q}_1$, meaning the second link lags behind due to inertia.
+    \item \textbf{Zero-coupling singularity:} As the elbow bends, $M_{12}(q_2)$ decreases. If the physical parameters satisfy $I_2 + m_2 l_{c2}^2 \le m_2 l_1 l_{c2}$, there exists a singular configuration
+    \[
+    q_2^* = \pm \arccos\left(-\frac{I_2 + m_2 l_{c2}^2}{m_2 l_1 l_{c2}}\right)
+    \]
+    where $M_{12}(q_2^*) = 0$. At this angle, inertial coupling vanishes completely, rendering the passive joint instantaneously uncontrollable via joint acceleration.
+    \item \textbf{Folded arm ($|q_2| > |q_2^*|$):} Beyond the singular angle, $M_{12}(q_2)$ becomes negative, causing the induced acceleration $\ddot{q}_2$ to share the same sign as $\ddot{q}_1$.
+    \item \textbf{Always-coupled design:} Conversely, if the structural condition $I_2 + m_2 l_{c2}^2 > m_2 l_1 l_{c2}$ holds (for instance, with a sufficiently short first link $l_1$), $M_{12}(q_2)$ remains strictly positive across the entire workspace and inertial coupling never vanishes.
+\end{itemize}
+\subsection{The Reaction-Wheel Pendulum}
+This system is a special case of the acrobot, obtained by setting $l_2=l_{c2}=0$: The second link is not there, there is just a motor spinning (a wheel) attached at the end of the pendulum, that due to the inertial coupling moves also the pendulum.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/reaction_wheel.png}
+\end{figure}
 \end{document}
