@@ -3055,17 +3055,183 @@ Since we want to update the policy from $\pi_t$ to $\pi_{t+1}$ without changing 
         \rho_{\pi_{t+1}}(\tau)\simeq\rho_{\pi_{t}}(\tau).
     \end{equation}
     In order to impose such a condition, instead of solving the unconstrained optimization problem of Equation \eqref{unc_prob}, we add a constraint on the KL-divergence of the two distributions:
-    \begin{align}
-        &\btheta_{t+1}=\arg\max_{\blueText{\btheta}}
+    \begin{equation}
+        \begin{cases}
+        \btheta_{t+1}=\arg\max_{\blueText{\btheta}}
         \VA_{s\sim d_\mu^{\pi_t}}\left[
             \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
                 A^{\pi_t}(s,a)
             \right]
-        \right]\\
-        &\text{ s.t. }\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_{t+1}})\le \delta
-    \end{align}
+        \right]\\ 
+        \text{ s.t. }\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_{t+1}})\le \delta
+    \end{cases}
+    \end{equation}
     for a small $\delta\in\R^+$.
 \end{itemize}
+\begin{boxnotation}{}{}
+    A policy defined by a set of weights $\btheta$ is denoted $\pit$.
+ The current set of weights is denoted $\btheta_t$, the current policy is hence denoted $\pi_{\btheta_t}$, abbreviated $\pi_t$. Usually $\pit$ denotes a ``variable'' policy (fixed, not defined yet).
+\end{boxnotation}
+The set of weights $\btheta$ (defining a policy $\pit$) that satisfies $\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})\le \delta$ is called \textbf{Trust Region}, is defined in the set of weights, and it is also denoted $\ell(\btheta)$.
+\begin{boxdefinition}{Trust-Region Solution}{}
+    \begin{equation}\label{opt_TRegion}
+        \begin{cases}
+        \displaystyle\btheta_{t+1}=\operatorname*{arg\,max}_{\blueText{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right]\\ 
+        \text{ s.t. }\ell(\blueText{\btheta})\le \delta
+    \end{cases}.
+    \end{equation}
+\end{boxdefinition}
+\noindent We want the next weights $\btheta_{t+1}$ (defining $\pi_{t+1}$) to be in such set. Let's analyze this set in details:\begin{align}
+    \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})=
+    \VA_{\tau\sim\rho_{\pi_{t}}}\left[
+        \ln\frac{\rho_{\pi_t(\tau)}}{\rho_\pit(\tau)}
+    \right]=
+    \VA_{\tau\sim\rho_{\pi_{t}}}\left[
+        \sum_{h=0}^{H-1}\ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+        \sum_{h=0}^{H-1}\ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+        \sum_{h=0}^{H-1}\ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+    \right]
+\end{align}
+we are assuming a finite horizon $H$ for the trajectories. At infinite horizon the step $h$ is reached with probability $\gamma^h$, we rewrite:\begin{equation}
+     \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})=\frac{1}{1-\gamma}\
+     \VA_{s_h,a_h\sim d_\mu^{\pi_t}}\left[
+        \ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+     \right].
+\end{equation}
+How can we solve the optimization problem over the trust region? The trajectory distribution is unknown, as the transition function. What we will do is \textbf{linearize the problem} in Equation \eqref{opt_TRegion} around $\btheta_t$, for the dynamics we consider the first order Taylor expansion:\begin{align}
+    &\VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\btheta}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right]\\
+    &\approx\underbrace{\sapText{\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            A^{\pi_t}(s,a)
+        \right]
+    \right]}}_{\text{advantage against itself: }\mathbf 0}+
+    \overbrace{\underbrace{(\btheta-\btheta_t)}_{\Delta\btheta}^\top\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
+        \right]
+    \right]}^{\text{inner product}}\\
+    &=(\btheta-\btheta_t)^\top\underbrace{\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
+        \right]
+    \right]}_{\text{objective function: }(1-\gamma)\nabla_{\btheta}J(\btheta_t)}=(1-\gamma)\nabla_{\btheta}J(\btheta_t)^\top(\btheta-\btheta_t)
+\end{align}
+The \sapText{ advantage against itself } is clearly zero. We obtain a linear objective function, now for the constraint, we perform the second order Taylore expansion, in order to obtain a quadratic constraint:\begin{align}
+    &\ell(\btheta)=\frac{1}{1-\gamma}\
+     \VA_{s_h,a_h\sim d_\mu^{\pi_t}}\left[
+        \ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+     \right]\\[1.5ex]
+    &\ell(\btheta)\approx
+    \ell(\btheta_t)+\nabla_\btheta\ell(\btheta_t)^\top(\btheta-\btheta_t)+
+    \frac{1}{2}(\btheta-\btheta_t)^\top
+    \nabla^2_\btheta\ell(\btheta_t)
+    (\btheta-\btheta_t).
+\end{align}
+The term $\ell(\btheta_t)$ is clearly null:\begin{equation}
+    \ell(\btheta_t)= \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_t})=0.
+\end{equation}
+For the gradient of $\ell$ we use the fact that $\ln(\frac{x}{y})=\ln x-\ln y$:\begin{equation}
+    \nabla_\btheta\ell(\btheta_t)=\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)(-\nabla_\btheta\ln\pi_t(a\mid s))
+    \right]
+\end{equation}
+we have separated the expectation on $s$ from the expectation on $a$. Recall that $\pi_t?\pi_{\btheta_t}$ depends on $\btheta$:
+\begin{align}
+    \nabla_\btheta\ell(\btheta_t)&=\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)(-\underbrace{\nabla_\btheta\ln\pi_t(a\mid s)}_{\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}})
+    \right]\\
+    &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}
+    \right]\\
+    &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\nabla_\btheta\pi_t(a\mid s)
+    \right]\\
+     &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \nabla_\btheta\underbrace{\sum_{a}\pi_t(a\mid s)}_{1}
+    \right]=\VA_{s\sim d_\mu^{\pi_t}} \nabla_\btheta 1 = 0.
+\end{align}
+Hence, we rewrite the second order expansion of $\ell$ as:\begin{equation}
+    \ell(\btheta)\approx
+    \frac{1}{2}(\btheta-\btheta_t)^\top
+    \nabla^2_\btheta\ell(\btheta_t)
+    (\btheta-\btheta_t).
+\end{equation}
+We have to explicit the Hessian $\nabla^2_\btheta\ell(\btheta_t)$:\begin{equation}\label{hessian_ell}
+    (1-\gamma) \nabla^2_\btheta\ell(\btheta_t)=
+    \VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a\pi_t(a\mid s)(-\nabla^2_\btheta\ln\pi_t(a\mid s))\right]
+\end{equation}
+$\nabla^2_\btheta\ln\pi_t(a\mid s)$ is the gradient of $\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}$:\begin{equation}
+    \nabla^2_\btheta\ln\pi_t(a\mid s)=\nabla_\btheta\left(
+        \nabla_\btheta\ln\pi_t(a\mid s)
+    \right)=\nabla_\btheta\left(
+       \frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}
+    \right).
+\end{equation}
+To do so, we use the chain rule:\begin{equation}
+    \nabla_\btheta \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right) = \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s) \nabla_\btheta \pi_t(a \mid s)^\top}{\pi_t(a \mid s)^2}
+\end{equation}
+So Equation \eqref{hessian_ell} becomes:\begin{equation}
+    (1-\gamma) \nabla^2_\btheta\ell(\btheta_t)=
+    -\VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a\pi_t(a\mid s)
+    \left(
+        \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s) \nabla_\btheta \pi_t(a \mid s)^\top}{\pi_t(a \mid s)^2}
+    \right)
+    \right]
+\end{equation}
+by applying the product inside the sum we get to:
+\begin{align}
+    (1-\gamma) \nabla^2_\btheta \ell(\btheta_t) &=
+    -\VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a \pi_t(a\mid s)
+    \left(
+        \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s) \nabla_\btheta \pi_t(a \mid s)^\top}{\pi_t(a \mid s)^2}
+    \right)
+    \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \sum_a \nabla_\btheta^2 \pi_t(a \mid s) - \sum_a \pi_t(a \mid s) \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right) \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right)^\top \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \nabla_\btheta^2 \underbrace{\sum_a \pi_t(a \mid s)}_{=\,1} - \sum_a \pi_t(a \mid s) \, \nabla_\btheta \ln \pi_t(a \mid s) \, \nabla_\btheta \ln \pi_t(a \mid s)^\top \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \mathbf{0} - \VA_{a \sim \pi_t(\cdot \mid s)} \left[ \nabla_\btheta \ln \pi_t(a \mid s) \, \nabla_\btheta \ln \pi_t(a \mid s)^\top \right] \right] \\
+    &= \VA_{s\sim d_\mu^{\pi_t}, \, a \sim \pi_t(\cdot \mid s)} \left[ \nabla_\btheta \ln \pi_t(a \mid s) \, \nabla_\btheta \ln \pi_t(a \mid s)^\top \right] = F_{\btheta_t}.
+\end{align}
+The matrix $ F_{\btheta_t}\in \R^{\dim\btheta\times\dim\btheta}$ is \textit{always positive definite} and is called \textbf{Fisher Information Matrix}.
+\begin{boxdefinition}{Simplified Trust-Region Solution}{}
+     The approximated optimization problem can be rewritten as:
+\begin{equation}
+     \begin{cases}\displaystyle\btheta_{t+1}=\operatorname*{arg\,max}_{{\btheta}}
+        \nabla_{\btheta}J(\btheta_t)^\top(\btheta-\btheta_t)\\ 
+        \text{ s.t. }\quad(\btheta-\btheta_t)^\top
+    F_{\btheta_t}
+    (\btheta-\btheta_t)\le\delta
+    \end{cases}.
+\end{equation}
+This is a \textit{Linear Quadratic Problem (LQ)}.
+\end{boxdefinition}
+\noindent In order to simplify the notation, we rewrite the problem in function of $\mathbf x:=\btheta-\btheta_t$, and we denote $\mathbf c= \nabla_{\btheta}J(\btheta_t)$:\begin{equation}
+    \begin{cases}
+       \mathbf x=\btheta_t-\btheta\\
+      \mathbf c= \nabla_{\btheta}J(\btheta_t)
+    \end{cases}\implies\begin{cases}
+       \displaystyle\operatorname*{arg\,max}_{\mathbf x}& \mathbf c^\top\mathbf x\\ 
+        \text{ s.t. }&\mathbf x^\top
+    F_{\btheta_t}
+    \mathbf x\le\delta
+    \end{cases}.
+\end{equation}
+Since $F_{\btheta_t}$ is positive definite, the set $\mathbf x^\top
+    F_{\btheta_t}
+    \mathbf x\le\delta$ defines an ellipsoid in the parameters space $\btheta$.
 \end{document}
 \todo{L13}
 %``
