@@ -2549,5 +2549,89 @@ $\mathcal C_{\text{free}}$ may be composed of several \textit{disconnected compo
     \centering
     \includegraphics[width=\textwidth]{images/istropical.eps}
 \end{figure}
+\subsection{Manipulators}
+An $n$-link serial manipulator consists of $n$ rigid bodies $\mathcal B_1,\dots,\mathcal B_n$, and it must avoid both collisions with obstacles and self-collisions. Compared with the single-body robot case, computing the obstacle region in the configuration space is much harder, since we need (in principle) to solve the inverse kinematics for all the obstacle's points in the workspace (for each point of the robot).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/man_obstacles.png}
+    \caption{Obstacles in the configuration space of a planar 2R manipulator.}
+    \label{fig:man_obstacles}
+\end{figure}
+Figure \ref{fig:man_obstacles} shows the $\mathcal C$-obstacles for a planar 2R manipulator. Note that $\mathcal C_{\text{free}}$ may be disconnected even though the free workspace is connected, and that distinct obstacles that are disjoint in the workspace may overlap in the configuration space.
+
+One way to numerically compute an approximation of $\mathcal C\mathcal O$ for a manipulator is the following. Discretize the configuration space with a grid of points, each one defining a hypercube. If the robot placed at a grid configuration (via direct kinematics) is in collision, the entire corresponding hypercube is considered part of $\mathcal C\mathcal O$.
+\section{Roadmap Methods}
+The first class of motion planning methods is called \textit{roadmap methods}; it is based on constructing a network in $\mathcal C_{\text{free}}$ that represents the connectivity of the configuration space.
+\subsection{Retraction Method}
+We describe this algorithm for the particular case where the configuration space is $\mathcal C=\R^2$. We also assume that $\mathcal C_{\text{free}}$ is a \textit{bounded polygonal subset}, i.e., the boundary $\partial\mathcal C_{\text{free}}$ is made of line segments.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/C_free.pdf}
+\end{figure}
+This method uses the notion of \textbf{clearance}, which assigns to each configuration $\q\in\mathcal C_{\text{free}}$ the distance from $\q$ to the closest point of $\partial\mathcal C\mathcal O$:
+\begin{equation}
+    \gamma(\q)=\inf_{\q'\in\partial\mathcal C\mathcal O}\|\q-\q'\|,
+\end{equation}
+where $\|\cdot\|$ is an appropriate distance in $\mathcal{C}$; in our case it is the Euclidean distance.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/clearance.eps}
+\end{figure}
+We define the set $N(\q)$ of all the \textit{neighbor configurations} of $\q$ as the set of points on $\partial\mathcal C\mathcal O$ that are at distance $\gamma(\q)$ from $\q$ (the set of the closest points of the obstacles):
+\begin{equation}
+    N(\q)=\{\q'\in\partial\mathcal C\mathcal O \ : \ \|\q-\q'\|=\gamma(\q)\}.
+\end{equation}
+We are interested in $|N(\q)|$, the cardinality of $N(\q)$. For the majority of configurations there is only one neighbor. There are only three situations in which an arrangement of obstacles yields a set of configurations $\q'$ such that $|N(\q')|>1$:
+\begin{itemize}
+    \item Two facing segments of $\partial\mathcal C\mathcal O$ define a line of configurations with more than one neighbor.
+    \item Two facing vertices of $\partial\mathcal C\mathcal O$ define a line of configurations with more than one neighbor.
+    \item A vertex facing an edge of $\partial\mathcal C\mathcal O$ defines a parabolic arc of configurations with more than one neighbor.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/Nq_case1.eps}
+\end{figure}
+The \textit{retraction method} constructs the \textbf{Generalized Voronoi Diagram (GVD)} of $\mathcal C_{\text{free}}$, that is, the set of all configurations that have more than one neighbor:
+\begin{equation}
+    \mathcal V(\mathcal C_{\text{free}})=\{\q\in\mathcal C_{\text{free}} \ : \ |N(\q)|>1\}.
+\end{equation}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{images/GVD.png}
+    \caption{Example of a generalized Voronoi diagram.}
+\end{figure}
+\noindent The GVD encodes the connectivity of $\mathcal C_{\text{free}}$. It is composed of rectilinear and parabolic arcs and can be seen as a graph; it is a \textit{natural roadmap} of $\mathcal C_{\text{free}}$ and contains the paths that locally maximize the clearance.
+
+Before describing the algorithm, we need to introduce the concept of \textbf{retraction}: a motion in the configuration space that connects a generic configuration $\q$ to the GVD in a collision-free manner.
+\begin{boxproposition}{Retraction}{}
+    Let $\q_0\in\mathcal C_{\text{free}}\setminus\mathcal V(\mathcal C_{\text{free}})$. There exists a value $s_0\in[0,\infty)$ such that
+    \begin{equation}
+        r(\q_0):=\q_0+s_0\nabla_\q\gamma\big|_{\q=\q_0}\in  \mathcal V(\mathcal C_{\text{free}})
+    \end{equation}
+    and
+    \begin{equation}
+        \forall s\in [0,s_0], \quad \q_0+s\nabla_\q\gamma\big|_{\q=\q_0}\in\mathcal C_{\text{free}}.
+    \end{equation}
+    If $\q_0\in\mathcal V(\mathcal C_{\text{free}})$, we set $r(\q_0)=\q_0$.
+\end{boxproposition}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/retraction.eps}
+\end{figure}
+Hence, to connect a generic configuration to the GVD, we move in the direction of the gradient of the clearance. Furthermore, to connect $\q_s$ to $\q_g$, we compute the retractions $r(\q_s)$ and $r(\q_g)$. A collision-free path from $\q_s$ to $\q_g$ exists if and only if these two points belong to the same connected component of $\mathcal V(\mathcal C_{\text{free}})$. The retraction method is described in Algorithm \ref{alg:retraction}.
+\begin{algorithm}[H]
+\caption{Retraction Method}\label{alg:retraction}
+\begin{algorithmic}[1]
+\State\textbf{Input}: initial and goal configurations $\q_s,\q_g$; the set $\mathcal C\mathcal O$, defined algebraically.
+\State Construct the GVD $\mathcal V(\mathcal C_{\text{free}})$.
+\State Compute the retractions $r(\q_s)$ and $r(\q_g)$.
+\State Search $\mathcal V(\mathcal C_{\text{free}})$ for a path connecting $r(\q_s)$ to $r(\q_g)$.
+\State If such a path is found, return it, together with the retraction segments from $\q_s$ to $r(\q_s)$ and from $r(\q_g)$ to $\q_g$; otherwise, return failure.
+\end{algorithmic}
+\end{algorithm}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{images/retraction2.png}
+\end{figure}
 \end{document}
 \input{formula_sheet.tex}
