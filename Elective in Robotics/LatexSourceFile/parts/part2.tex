@@ -1,0 +1,808 @@
+\part{Underactuated Systems}
+\chapter{Dynamic Models}
+\section{Introduction}
+\todo{}
+\section{Energy and Work}
+Before going through some examples of real systems, we recap the general method to derive the dynamic model. We use an \textbf{energy-based} approach: a robot can be seen as a series of rigid links connected at the joints. For a generic link $i$, let $\mathbf r_{ci}(\q)$ be its center of mass, $\bomega_i$ its angular velocity and $I_{ci}$ its inertia matrix expressed in the same reference frame as the angular velocity. The kinetic and potential energy of a robot with $m$ links are:\begin{equation}
+    \mathcal T = \sum_{i=1}^m\left(\frac{1}{2}m_i\|\dot{\mathbf{r}}_{ci}\|^2+\frac{1}{2}\bomega_i^\top I_{ci}\bomega_i\right),\quad 
+    \mathcal V = \sum_{i=1}^m m_igz_{ci}
+\end{equation}
+where $z_{ci}$ is the $z$-component of $\mathbf r_{ci}$ and $g$ is the gravity constant. The Lagrangian of the robot is defined as:\begin{equation}
+    \mathcal L = \mathcal T - \mathcal V.
+\end{equation}
+The Euler-Lagrange equations provide the dynamic model of the robot:\begin{equation}
+    \frac{d}{dt}\frac{\partial\mathcal L}{\partial \dot q_i}-\frac{\partial\mathcal L}{\partial q_i}=Q_i 
+\end{equation} 
+where $Q_i$ is the applied nonconservative generalized force acting on $q_i$; it usually comes from the actuators or from an external wrench applied to the mechanism. Let $\delta\q$ be an infinitesimal displacement in $\q$, the resulting \textit{virtual work} is\begin{equation}
+    \delta W_{\text{act}}=\sum_{i=1}^mQ_{\text{act},i}\delta q_i = \mathbf Q_{\text{act}}^\top \delta\q.
+\end{equation}
+We want to express this work from the actuator perspective. We introduce the \textit{actuator displacement function} $\mathbf{s}(\q) \in \mathbb{R}^p$, a kinematic mapping that takes the robot's overall configuration (the generalized coordinates $\q$) and outputs the position, angle, or extension of each actuator. Let $\mathbf u\in\R^p$ be the input vector:\begin{equation}
+    \delta W_{\text{act}}=\mathbf u^\top\delta\mathbf s=\mathbf u^\top\frac{\partial \mathbf s}{\partial \q}\delta\q
+\end{equation}
+so:\begin{equation}
+    \boxed{
+        \mathbf Q_{\text{act}}=B(\q)\mathbf u, \qquad 
+        B(\q)=\left(\frac{\partial \mathbf s}{\partial \q}\right)^\top \in \R^{m\times p}
+    }.
+\end{equation}
+In the dynamic model the matrix $B$ relates the inputs $\mathbf u$ to the coordinates on which they produce work. For example, in a two-link pendulum with a single actuated joint, the elbow, $B=\begin{pmatrix}
+    0&1
+\end{pmatrix}^\top$; usually for a fully actuated robot we have $B=I$.\bigskip 
+
+The generalized force produced by an external wrench $\mathbf w_k\in \R^6$ is given by the geometric Jacobian $J_k(\q)$, computed from the base to the point of application of the wrench:\begin{equation}
+     \boxed{\mathbf Q_{\text{ext},k}=J_k(\q)^\top\mathbf w_k}.
+\end{equation}
+The Euler-Lagrange equations in standard form have the following structure:\begin{equation}
+    M(\q)\ddq+\mathbf h(\q,\dq)+\mathbf G(\q)=B(\q)\mathbf u+\underbrace{\sum_{k=1}^{N_w}J_k(\q)^\top\mathbf w_k}_{\text{external wrenches}}
+\end{equation}
+where $M(\q)$ is the (symmetric, positive definite) inertia matrix, defined by\begin{equation}
+\mathcal T = \frac{1}{2}\dq^\top M(\q)\dq,
+\end{equation}and $\mathbf G(\q)=\frac{\partial \mathcal V}{\partial \q}$. The vector $\mathbf h(\q,\dq)$ contains the centrifugal and Coriolis terms; we know that it is computed by differentiating $M$:\begin{equation}
+    h_i=\sum_{k=1}^{m}\sum_{j=1}^{m}\left(\frac{\partial M_{ij}}{\partial q_k}-\frac{1}{2}\frac{\partial M_{jk}}{\partial q_i}\right)\dot q_j\dot q_k
+\end{equation}
+and can be rewritten as:\begin{equation}
+    \mathbf h(\q,\dq)=C(\q,\dq)\dq.
+\end{equation}
+For all the following examples we will neglect dissipative forces and external wrenches:\begin{equation}
+      M(\q)\ddq+\underbrace{\mathbf h(\q,\dq)+\mathbf G(\q)}_{\mathbf n(\q,\dq)}=B(\q)\mathbf u.
+\end{equation}
+\begin{boxproposition}{}{}
+    The derivative of the mechanical energy $E=\mathcal T+\mathcal V$ satisfies the following identity:\begin{equation}
+        \dot E = \dq^\top B(\q)\mathbf u+\sum_{k=1}^{N_w}\mathbf w_k^\top J_k(\q)\dq.
+    \end{equation}
+\end{boxproposition}
+\noindent Without external wrenches we have $ \dot E = \dq^\top B(\q)\mathbf u$. Notice how the gravity and the centrifugal/Coriolis terms do not appear in the derivative of $E$: they do not add energy to the system, but only account for the internal exchange between potential and kinetic energy.
+\begin{boxproposition}{}{}
+    Consider the generalized momentum $\mathbf p = M(\q)\dq$:\begin{equation}
+        p_i=\frac{\partial \mathcal L}{\partial\dot q_i}=\sum_{j=1}^{m}M_{ij}(\q)\dot q_j.
+    \end{equation} 
+    Its time derivative is equal to the partial derivative of the Lagrangian with respect to $q_i$ plus the generalized force:\begin{equation}
+        \dot p_i=\frac{\partial\mathcal L}{\partial q_i}+Q_i.
+    \end{equation}
+\end{boxproposition}
+\noindent We say that a coordinate $q_i$ is \textbf{cyclic} if it does not appear in the Lagrangian; if so, we have:\begin{equation}
+     \dot p_i=Q_i.
+\end{equation}
+\subsection{Approximate Linearization}
+\begin{boxdefinition}{Equilibrium}{}
+    An \textbf{equilibrium} is a pair $(\q_e,\mathbf u_e)$ such that, if the system is at rest in configuration $\q_e$ (i.e.\ $\dq=\mathbf 0$) with constant input $\mathbf u_e$ and no external wrenches, it stays there ($\ddq=\mathbf 0$). This happens if and only if\begin{equation}
+        \mathbf G(\q_e)=B(\q_e)\mathbf u_e.
+    \end{equation}
+\end{boxdefinition}
+An equilibrium is said to be \textit{natural} or \textit{unforced} if $\mathbf u_e=\mathbf 0$; it is given by the stationary points of the potential energy:\begin{equation}
+    \mathbf G(\q_e)=\frac{\partial\mathcal V}{\partial \q}\Big|_{\q=\q_e}=\mathbf 0.
+\end{equation}
+In the forced equilibria the weight is held by the motors. If $B$ is square and invertible (e.g.\ $p=m$ and $B=I$), any configuration can be held. If $p<m$, only a subset of the configuration space can be an equilibrium.
+
+We recall how to linearize the model about an equilibrium $(\q_e,\mathbf u_e)$. Consider small displacements $\delta\q, \ \delta\mathbf u $ in the configuration and input
+$$\q=\q_e+\delta\q, \quad \mathbf u=\mathbf u_e+\delta\mathbf u$$
+and assume that the matrix $B$ is constant. The linearized model about the equilibrium is given by the first-order Taylor expansion. The inertial term is 
+\begin{equation}
+    M(\mathbf{q}_e + \delta\mathbf{q})\delta\ddot{\mathbf{q}} \approx \left( M(\mathbf{q}_e) + \frac{\partial M}{\partial \mathbf{q}}\Big\vert{}_{\q=\mathbf{q}_e}\delta\mathbf{q} \right)\delta\ddot{\mathbf{q}} \approx \underbrace{M(\mathbf{q}_e)}_{M_e}\delta\ddot{\mathbf{q}}
+\end{equation}
+since the neglected term is of second order in the displacements. The Coriolis and centrifugal term $\mathbf h$ is quadratic in $\dq$, hence its first-order expansion about $\dq=\mathbf 0$ vanishes. The gravitational term is:\begin{equation}
+    \mathbf{G}(\mathbf{q}_e + \delta\mathbf{q}) \approx \mathbf{G}(\mathbf{q}_e) + \underbrace{\frac{\partial \mathbf{G}}{\partial \mathbf{q}}\Big\vert{}_{\q=\q_e}}_{K_e}\delta\mathbf{q}
+\end{equation}
+where $K_e$ is the Hessian of the potential energy. The input term is:\begin{equation}
+    B\,(\mathbf{u}_e + \delta\mathbf{u}) = B\mathbf{u}_e + B\delta\mathbf{u}.
+\end{equation}
+By assembling all these terms we get:
+\begin{equation}
+    M_e\delta\ddq+\mathbf G(\q_e)+K_e\delta\q=B\mathbf u_e+B\delta\mathbf u 
+\end{equation}
+and, by definition of equilibrium, $\mathbf G(\q_e)=B\mathbf u_e$, hence the linearized model is:
+\begin{equation}
+   \boxed{M_e\delta\ddq+K_e\delta\q=B\delta\mathbf u }.
+\end{equation}
+The linearized model can be used to observe the behavior of a mechanical system when 
+it is left free to move near an equilibrium point. Let $\delta\mathbf u=\mathbf 0$:\begin{equation}
+    M_e\delta\ddq+K_e\delta\q=\mathbf 0.
+\end{equation}
+This is a linear system of differential equations. We look for an exponential solution for $\delta \q(t)$:\begin{equation}
+    \delta\mathbf{q}(t) = \mathbf{v} e^{st}
+\end{equation}
+where $\mathbf{v}$ is a direction in the configuration space and $s$ determines the time trend. The second derivative of our solution is $s^2\mathbf{v} e^{st}$; by substituting into the equation and dividing by $e^{st}$:
+\begin{align}
+    &M_e\delta\ddq+K_e\delta\q=\mathbf 0\\
+\implies & M_e(s^2\mathbf{v} e^{st})+K_e(\mathbf{v} e^{st})=\mathbf 0\\
+\implies & s^2 M_e \mathbf{v} + K_e \mathbf{v} = \mathbf{0}\\
+\implies &K_e \mathbf{v} = (-s^2) M_e \mathbf{v}.
+\end{align}
+By denoting $\mu=-s^2$, we obtain the generalized eigenvalue problem:\begin{align}
+   &K_e \mathbf{v} = \mu M_e \mathbf{v}\implies \\ 
+   &(K_e - \mu M_e)\mathbf{v} = \mathbf{0}.
+\end{align}
+For there to be a non-zero direction $\mathbf{v}$ (i.e.\ real motion), the determinant of the matrix in parentheses must be zero:\begin{equation}
+    \det(K_e - \mu M_e) = 0.
+\end{equation}
+We solve this equation for $\mu$, finding $m$ real values $\mu_1,\dots,\mu_m$ (they are real because $K_e$ is symmetric and $M_e$ is symmetric positive definite). For each of them we solve $(K_e - \mu_i M_e)\mathbf{v}_i = \mathbf{0}$ and obtain the vector $\mathbf{v}_i$. 
+Now we use the equation $s^2 = -\mu_i$ to find the two roots $s = \pm\sqrt{-\mu_i}$ for each natural mode:
+\begin{itemize}
+    \item If all $\mu_i > 0$: all $s$ are imaginary ($s = \pm j\sqrt{\mu_i}$). The system oscillates around the equilibrium without ever running away (marginally stable).
+    \item If at least one $\mu_i < 0$: we get a positive real $s$ ($s = +\sqrt{-\mu_i}$). Along the corresponding $\mathbf{v}_i$ direction, the system diverges exponentially (unstable).
+    \item If no $\mu_i<0$ but some $\mu_i = 0$: we get $s = 0$ (double root). Along the $\mathbf{v}_i$ direction, the system drifts away at constant speed, because there is no force pulling it back.
+\end{itemize}
+\begin{boxproposition}{}{}
+The signs of the characteristic values $\mu_i$ determine the stability properties of the undamped linearized system.
+\end{boxproposition}
+\section{Examples of Mechanical Systems}
+\subsection{Pendulum}
+This is the simplest model we can think of: a rigid body of mass $m_p$ on a fixed horizontal axis, with the center of mass at distance $l_c$ from the axis and inertia about the axis $I_h=I+m_pl^2_c$, where $I$ is the inertia about the center of mass. Its configuration is described by a single coordinate $\theta$, the angle between the pendulum and the downward vertical axis. A motor produces a torque $\tau$ exactly on the joint on which the pendulum is hinged.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.2\textwidth]{images/pendulum.eps}
+\end{figure}
+\noindent The kinetic and potential energy are:\begin{equation}
+    \mathcal T = \frac{1}{2}I_h\dot\theta^2,\qquad 
+    \mathcal V = -m_pgl_c\cos\theta.  
+\end{equation}
+By following the Lagrangian formulation we end up with the following model:\begin{equation}
+    I_h\ddot\theta+m_pgl_c\sin\theta=\tau.
+\end{equation}
+One important constant is the \textbf{natural frequency}:\begin{equation}\label{pend_nat_freq}
+    \omega_0=\sqrt{\frac{m_pgl_c}{I_h}},
+\end{equation}
+which is the angular frequency with which the pendulum oscillates spontaneously (for small amplitudes) around its stable equilibrium position ($\theta = 0$) when it is slightly moved and left free, without friction and without any external intervention from the motor ($\tau = 0$). This system has one coordinate and one motor ($m=p=1$), hence it is \textit{fully actuated}.
+
+It is interesting to plot the level curves of the energy in the \textit{phase plane} ($\theta,\dot\theta$). With $\tau=0$ and the normalized energy $\hat E=E/(I_h\omega_0^2)=\frac{1}{2}\left(\frac{\dot\theta}{\omega_0}\right)^2-\cos\theta$, the level curves are:
+\begin{center}
+    \begin{tikzpicture}
+\begin{axis}[width=11cm,height=7cm,axis lines=middle,xlabel={$\theta$},ylabel={$\frac{\dot{\theta}}{\omega_0}$},xmin=-6.6,xmax=6.6,ymin=-3.2,ymax=3.2,xtick={-6.283,-3.142,0,3.142,6.283},xticklabels={$-2\pi$,$-\pi$,$0$,$\pi$,$2\pi$},ytick={-2,-1,1,2},samples=150,smooth,clip=true]
+\foreach \E in {-0.75,-0.25,0.4,0.8}{
+  \pgfmathsetmacro{\xm}{rad(acos(-\E))}
+  \foreach \c in {-2*pi,0,2*pi}{
+    \addplot[blue!70!black,thick,domain=\c-\xm:\c+\xm]{sqrt(2*(\E+cos(deg(x))))};
+    \addplot[blue!70!black,thick,domain=\c-\xm:\c+\xm]{-sqrt(2*(\E+cos(deg(x))))};
+  }
+}
+\addplot[red,very thick,dashed,domain=-2.1*pi:2.1*pi,samples=300]{sqrt(max(0,2*(1+cos(deg(x)))))};
+\addplot[red,very thick,dashed,domain=-2.1*pi:2.1*pi,samples=300]{-sqrt(max(0,2*(1+cos(deg(x)))))};
+\foreach \E in {1.5,2.5,3.8}{
+  \addplot[green,thick,domain=-2.1*pi:2.1*pi]{sqrt(2*(\E+cos(deg(x))))};
+  \addplot[green,thick,domain=-2.1*pi:2.1*pi]{-sqrt(2*(\E+cos(deg(x))))};
+}
+\addplot[only marks,mark=*,mark size=1.5pt] coordinates {(-6.283,0)(0,0)(6.283,0)};
+\addplot[only marks,mark=o,mark size=2pt,red] coordinates {(-3.142,0)(3.142,0)};
+\node[anchor=north east,font=\footnotesize] at (rel axis cs:0.98,0.96) {$\omega_0=4.95$};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Since the mechanical energy $E$ is conserved, any motion follows a level curve of $E$ as shown in the plot. There are oscillations (blue, $\hat E<1$) and rotations (green, $\hat E>1$), separated by the \textbf{separatrix} ($\hat E=1$) defined by $\dot\theta=\pm 2\omega_0\cos(\nicefrac{\theta}{2})$. \begin{figure}[H]
+    \centering
+\begin{tikzpicture}[scale=0.8]
+\begin{axis}[width=11cm,height=8cm,view={35}{30},xlabel={$\theta$},ylabel={$\frac{\dot{\theta}}{\omega_0}$},zlabel={$\hat E$},xmin=-6.3,xmax=6.3,ymin=-3,ymax=3,zmin=-1,zmax=5.5,xtick={-6.283,-3.142,0,3.142,6.283},xticklabels={$-2\pi$,$-\pi$,$0$,$\pi$,$2\pi$},ytick={-2,0,2},ztick={-1,1,3,5},colormap/viridis,samples=45,samples y=35,domain=-6.3:6.3,y domain=-3:3]
+\addplot3[surf,shader=faceted interp,faceted color=black!30,opacity=0.85]{0.5*y^2-cos(deg(x))};
+\addplot3[red,very thick,samples=120,samples y=0,domain=-6.3:6.3]({x},{sqrt(max(0,2*(1+cos(deg(x)))))},{1});
+\addplot3[red,very thick,samples=120,samples y=0,domain=-6.3:6.3]({x},{-sqrt(max(0,2*(1+cos(deg(x)))))},{1});
+\end{axis}
+\end{tikzpicture}
+\caption{Normalized energy surface $\hat E(\theta,\dot\theta/\omega_0)$ and separatrix (red).}
+\end{figure}
+By linearizing the pendulum model we get:\begin{equation}
+    M_e=I_h,\quad K_e=m_pgl_c\cos\theta_e.
+\end{equation}
+By solving $\det(K_e-\mu M_e)=0$ we get the (only) characteristic value\begin{equation}
+    \mu=\omega_0^2\cos\theta_e.
+\end{equation}
+There are two natural equilibria ($\tau_e=0$):\begin{itemize}
+    \item $\theta_e=0\implies \mu = \omega_0^2$, so $s=\pm j\omega_0$: the equilibrium is (marginally) stable.
+    \item $\theta_e=\pi\implies \mu = -\omega_0^2$, so $s=\pm\omega_0$, one root being positive: the equilibrium is unstable.
+\end{itemize}
+Another quantity to remember for a pendulum is $m_pgl_c$, the largest gravity torque: to hold the pendulum at any angle the motor must be able to provide at least this torque, otherwise some angles cannot be held.
+\subsection{Cart-Pendulum}
+This is a classical example of an underactuated system: a pendulum is hinged to a moving cart that can slide only along the $x$ direction, while the pendulum rotates about the $y$ axis. Its configuration is defined by $\q=(x \ \theta)^\top$, with $\theta$ measured clockwise from the upward vertical direction.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/cart_pendulum.eps}
+\end{figure}
+
+\noindent Let $M$ be the mass of the cart, $m_p$ the mass of the pole, $\ell_c$ the distance between the hinge and the center of mass (CoM) of the pole, and $I_h$ the moment of inertia of the pole about the hinge. The CoM of the pole, which is hinged at height $z_0$, is
+\begin{equation}
+    \mathbf r_G=\begin{pmatrix}
+        x+\ell_c\sin\theta & 0 & z_0+\ell_c\cos\theta
+    \end{pmatrix}^\top.
+\end{equation}
+The kinetic and potential energy of the system (the latter up to an additive constant) are
+\begin{align}
+    \mathcal T &= \frac{1}{2}(M+m_p)\dot x^2+
+    m_p\ell_c\cos\theta\,\dot x\dot\theta+\frac{1}{2}I_h\dot\theta^2,\\
+    \mathcal V &= m_pg\ell_c\cos\theta.
+\end{align}
+The external force produced by the actuator acts only on $x$, so the generalized force is
+\begin{equation}
+    \mathbf Q = \begin{pmatrix}
+        F\\ 0
+    \end{pmatrix}
+\end{equation}
+and, from Lagrange's equations, the dynamic model is
+\begin{equation}
+    \begin{pmatrix}
+        M+m_p&m_p\ell_c\cos\theta\\m_p\ell_c\cos\theta& I_h
+    \end{pmatrix}\begin{pmatrix}
+       \ddot x\\\ddot\theta
+    \end{pmatrix}+\begin{pmatrix}
+        -m_p\ell_c\sin\theta\,\dot\theta^2\\
+        -m_pg\ell_c\sin\theta
+    \end{pmatrix}= \begin{pmatrix}
+        F\\ 0
+    \end{pmatrix}.
+\end{equation}
+Even though $\theta$ is not directly actuated, the force acts on it through $\ddot x$:
+\begin{equation}
+    \ddot\theta=\frac{m_p\ell_c}{I_h}(g\sin\theta-\ddot x\cos\theta).
+\end{equation}
+The time derivative of the total energy $E=\mathcal T+\mathcal V$ is
+\begin{equation}
+    \dot E = F\dot x,
+\end{equation}
+hence the force changes the energy only while the cart is moving. The variable $x$ is cyclic (it does not appear in the Lagrangian $\mathcal L=\mathcal T-\mathcal V$), hence the generalized momentum conjugate to $x$ is
+\begin{equation}
+    p_x=(M+m_p)\dot x+m_p\ell_c\cos\theta\,\dot\theta=(M+m_p)\dot x_G\qquad\Longrightarrow\qquad\dot p_x=F,
+\end{equation}
+where $x_G$ is the horizontal coordinate of the center of mass of the whole system (cart and pole):
+\begin{equation}
+    x_G=x+\frac{m_p\ell_c}{M+m_p}\sin\theta.
+\end{equation}
+If $F=0$ (unforced) and the system starts at rest, then $p_x=0$ and the overall center of mass $x_G$ remains fixed, hence the time evolution of the cart position is
+\begin{equation}
+    x(t)=x_G-\frac{m_p\ell_c}{M+m_p}\sin\left(\theta(t)\right).
+\end{equation}
+If the pole falls to the right, the cart moves to the left and vice versa.
+
+Let us study the equilibria. At an equilibrium $\dot{\mathbf q}=\ddot{\mathbf q}=0$, so we must solve
+\begin{equation}
+    \begin{pmatrix}
+        0\\ -m_pg\ell_c\sin\theta
+    \end{pmatrix}=\begin{pmatrix}
+        F\\ 0
+    \end{pmatrix}.
+\end{equation}
+All the equilibria have $F=0$, $\theta$ can be $0$ or $\pi$ (modulo $2\pi$), and the $x$ position can be arbitrary:
+\begin{equation}
+    \left\{(x,\theta,F) \ : \ x\in \R,\quad \theta\in\{0,\pi\},\quad F=0\right\}.
+\end{equation}
+The pole cannot be kept at rest at any other angle. To keep a constant angle $\bar\theta$, the cart must accelerate, i.e.\ a constant horizontal force can maintain a constant pole inclination only if the cart accelerates continuously. This can be easily shown: if $\theta(t)=\bar\theta$, then $\dot\theta=\ddot\theta=0$ and the second equation of the model becomes
+\begin{equation}
+    m_p \ell_c \cos \bar{\theta} \, \ddot{x} - m_p g \ell_c \sin \bar{\theta} = 0,
+\end{equation}
+therefore, for $\bar\theta\ne\pm\frac{\pi}{2}$,
+\begin{equation}
+    \ddot x = g\tan\bar\theta.
+\end{equation}
+Substituting into the first equation, this requires a constant force
+\begin{equation}
+    F=(M+m_p)g\tan\bar\theta.
+\end{equation}
+What is the \textbf{physical interpretation}? In the frame of the accelerating cart, the inertial force balances the gravitational torque on the inclined pole.
+This is not an equilibrium, since the cart accelerates continuously. It is a
+particular forced trajectory, useful for motion planning.
+
+If $F=0$ (unforced cart), the cart is in general still accelerating (it recoils as the pole moves). Eliminating $\ddot x$ from the first equation, we can write the evolution of the pendulum as a single differential equation:
+\begin{equation}
+    \left( I_h - \frac{m_p^2 \ell_c^2 \cos^2 \theta}{M + m_p} \right) \ddot{\theta} + \frac{m_p^2 \ell_c^2}{M + m_p} \sin \theta \cos \theta \, \dot{\theta}^2 - m_p g \ell_c \sin \theta = 0.
+\end{equation}
+Also, if the cart moves at constant velocity, the pendulum can be held in one of the two vertical positions (relative equilibria):
+\begin{equation}
+    x(t)=x_0+v_0t,\quad \theta(t)=\theta_e\in\{0,\pi\}, \quad F=0.
+\end{equation}
+Now let us linearize the system for small changes around an equilibrium $(\theta_e\in\{0,\pi\},\ F=0)$, i.e.\ $M_e\,\delta\ddot{\mathbf q}+K_e\,\delta\mathbf q=\delta\mathbf Q$. The matrices of the linearized system are
+\begin{equation}
+    M_e=\begin{pmatrix}
+        M+m_p& \pm m_p\ell_c\\ \pm m_p\ell_c&I_h
+    \end{pmatrix},\qquad K_e=\begin{pmatrix}
+        0&0\\
+        0&-m_pg\ell_c\cos\theta_e
+    \end{pmatrix},
+\end{equation}
+where the upper sign refers to $\theta_e=0$ (pole up) and the lower sign to $\theta_e=\pi$ (pole down). Denote $\Delta_0=\det M_e=(M+m_p)I_h-m_p^2\ell_c^2>0$. The characteristic equation $\det(M_e s^2+K_e)=0$ gives $s^2\left(\Delta_0 s^2-(M+m_p)m_pg\ell_c\cos\theta_e\right)=0$, so besides the double root $s^2=0$ we have $s^2=\mu$ with
+\begin{align}
+    \mu_1&=+\frac{1}{\Delta_0}(M+m_p)m_pg\ell_c& \text{ (pole up)}&\\
+    \mu_2&=-\frac{1}{\Delta_0}(M+m_p)m_pg\ell_c& \text{ (pole down)}&
+\end{align}
+Let
+\begin{equation}
+    \lambda = \sqrt{\frac{(M+m_p)m_pg\ell_c}{\Delta_0}}>0 .
+\end{equation}
+Then:
+\begin{itemize}
+    \item pole up: since $\mu_1>0$ the equilibrium is unstable, the poles are $s=\pm\lambda$, and $\lambda$ is the divergence rate, that is, the exponential rapidity with which the pendulum moves away from the vertical position.
+    \item pole down: since $\mu_2<0$ the poles are $s=\pm j\lambda$, with the same expression of $\lambda$, which now represents the angular frequency (pulsation) of the small oscillations around the rest position.
+\end{itemize}
+We recall the natural frequency of the pendulum on a fixed pin in Equation \eqref{pend_nat_freq}, $\omega_0=\sqrt{m_pg\ell_c/I_h}$. Notice that $\lambda$ can be rewritten as
+\begin{equation}
+    \lambda = \sqrt{\frac{(M + m_p) m_p g \ell_c}{\Delta_0}} = \omega_0 \sqrt{\frac{(M + m_p) I_h}{\Delta_0}} > \omega_0 ,
+\end{equation}
+since $(M+m_p)I_h>\Delta_0$. Hence $\lambda$ is always greater than $\omega_0$. Physically, this means that on a free cart the pendulum falls (or oscillates) faster than on a fixed pin, because the cart recoils (``gives way'') under it:
+\begin{itemize}
+    \item The lighter the cart ($M$), the more $\lambda$ increases (the pendulum falls even faster).
+    \item The heavier the cart ($M \to \infty$), the more the system behaves like a fixed pivot and $\lambda$ tends to $\omega_0$.
+\end{itemize}
+Let us see the linearized model around $\theta_e=0$ (pole up):
+\begin{align}
+\delta \ddot{x} &= \frac{I_h \, \delta F - m_p^2 \ell_c^2 g \, \delta \theta}{\Delta_0},\\
+\delta \ddot{\theta} &= \frac{(M + m_p) m_p g \ell_c \, \delta \theta - m_p \ell_c \, \delta F}{\Delta_0}.
+\end{align}
+With some algebraic steps, we can eliminate $\delta\theta$ between the two linear equations and write the transfer function between the input force and $\delta x$:
+\begin{equation}
+    \frac{\delta x(s)}{\delta F(s)} = \frac{I_h s^2 - m_p g \ell_c}{s^2 \big(\Delta_0 s^2 - (M + m_p) m_p g \ell_c\big)}.
+\end{equation}
+The system has four poles:
+\begin{itemize}
+    \item $s^2=0$: two poles at the origin, representing the free drift of the cart. Being on a frictionless track, if the cart receives a push it continues to move at constant speed.
+    \item $s=\pm\lambda$: they are the poles linked to the instability of the inverted pendulum on a moving cart. The positive pole ($+\lambda$) indicates that, if perturbed, the pendulum falls exponentially with rate $\lambda$.
+\end{itemize}
+Let us find the zeros of the transfer function:
+\begin{equation}
+    I_h s^2 - m_p g \ell_c = 0 \implies s = \pm \sqrt{\frac{m_p g \ell_c}{I_h}} = \pm \omega_0 .
+\end{equation}
+The zeros are exactly the characteristic rates ($\pm \omega_0$) that the pole would have if it were mounted on a fixed pin. One of the zeros has a strictly positive real part, hence the system is \textbf{non-minimum phase}.\bigskip
+
+Now we see a numerical example, with (in SI units) $M+m_p=1.2$, $m_p\ell_c=0.06$, $I_h=0.024$ and $g=9.81$. The linearized model is
+\begin{align}
+\delta \ddot{x} &= \frac{I_h \, \delta F - m_p^2 \ell_c^2 g \, \delta \theta}{\Delta_0} = 0.952 \, \delta F - 1.40 \, \delta \theta, \\
+\delta \ddot{\theta} &= \frac{(M + m_p) m_p g \ell_c \, \delta \theta - m_p \ell_c \, \delta F}{\Delta_0} = 28 \, \delta \theta - 2.38 \, \delta F.
+\end{align}
+We release the pendulum from rest at $5^\circ$, without imposing any force ($F=0$), and observe the profile of $\theta$ until the pole becomes horizontal (from $5^\circ$ to $90^\circ$).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/cart_pole_numericalExample.png}
+\end{figure}
+In the first $0.25$ seconds, the angle goes from $5^\circ$ to $10^\circ$; then the motion becomes abrupt and it takes a total of $0.7$ seconds to reach the horizontal position.
+As for the evolution of the cart position, there is a recoil of $4.6$ cm to the left, while the center of mass stays where it was. The linear model is reasonably accurate: when the true angle is $60^\circ$, it gives $63.6^\circ$.\bigskip
+
+\noindent Let us summarize four important facts about the cart-pendulum system:
+\begin{itemize}
+    \item The pole equation contains no explicit input: the pole feels the force only through the acceleration of the cart.
+    \item The horizontal momentum is changed only by the force: without force, the cart recoils as the pole falls.
+    \item It can rest only with the pole vertical, up or down, with the cart anywhere.
+    \item The upright pole diverges at rate $\lambda\approx5.3\text{ s}^{-1}$, faster than on a fixed pivot.
+\end{itemize}
+\subsection{Two-Link Pendulum}
+The double pendulum configuration is described by two angles $\q=(q_1 \ q_2)^\top$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/double_pendulum.png}
+\end{figure}
+We can derive two underactuated systems, the \textit{pendubot} (joint 1 is actuated, joint 2 is passive), and the \textit{acrobot} (joint 1 is passive, joint 2 is actuated). The dynamic model is identical for the two systems, only the input matrix $B$ differs. The inertia matrix is the following:\begin{equation}
+    M(\q)=\begin{pmatrix}
+        I_1+m_1l_{c1}^2+I_2+m_2(l_1^2+l_{c2}^2+2l_1l_{c2}\cos q_2)&I_2+m_2(l_{c2}^2+l_1l_{c2}\cos q_2)\\
+        I_2+m_2(l_{c2}^2+l_1l_{c2}\cos q_2)& I_2+m_2l_{c2}^2
+    \end{pmatrix}.
+\end{equation}
+Let's denote:\begin{align}
+    a&=g(m_1l_{c1}+m_2l_1)\\
+    b&=gm_2l_{c2}
+\end{align}
+the potential energy is\begin{equation}
+    \mathcal V = -a\cos q_1-b\cos(q_1+q_2) 
+\end{equation}
+hence the gravity vector is\begin{equation}
+    \mathbf G(\q)=\frac{\partial \mathcal V}{\partial \q}=\begin{pmatrix}
+        a\sin q_1+b\sin (q_1+q_2) \\
+        b\sin(q_1+q_2) 
+    \end{pmatrix}.
+\end{equation}
+The centrifugal and Coriolis terms are derived from $M(\q)$:\begin{equation}
+    \mathbf h(\q,\dq)=\begin{pmatrix}
+         -m_2l_1l_{c2}\sin q_2(2\dot q_1\dot q_2+\dot q_2^2)\\
+         m_2l_1l_{c2}\sin q_2\dot q_1^2
+    \end{pmatrix}
+\end{equation} 
+For the acrobot the nonconservative forces are:\begin{equation}
+    \mathbf Q_{\text{acro}}=B\tau=\begin{pmatrix}
+        0\\1
+    \end{pmatrix}\tau=\begin{pmatrix}
+        0 \\\tau
+    \end{pmatrix}
+\end{equation}
+for the pendubot:\begin{equation}
+    \mathbf Q_{\text{pend}}=B\tau=\begin{pmatrix}
+        1\\0
+    \end{pmatrix}\tau=\begin{pmatrix}
+        \tau \\0
+    \end{pmatrix}.
+\end{equation}
+The equations of motion are:\begin{equation}
+    M(\q)\ddq+\mathbf h(\q,\dq)+\mathbf G(\q)=B\tau.
+\end{equation}
+The rate of change of total mechanical energy equals
+the power delivered by the motor:\begin{itemize}
+    \item pendubot: $\dot E =\tau\dot q_1$,
+    \item acrobot: $\dot E =\tau\dot q_2$.
+\end{itemize}
+Consider the momentum, for the first coordinate, where $\mathcal L=\mathcal T-\mathcal V$ is the Lagrangian:\begin{equation}
+    p_1=\frac{\partial\mathcal L}{\partial \dot q_1}=M_{11}(q_2)\dot q_1+M_{12}(q_2)\dot q_2
+\end{equation}
+the first Euler-Lagrange equation is:\begin{equation}
+    \frac{d}{dt}\left(\frac{\partial \mathcal{L}}{\partial \dot{q}_1}\right) - \frac{\partial \mathcal{L}}{\partial q_1} = Q_1
+\end{equation}
+if we differentiate $p_1$ we get\begin{equation}
+    \dot p_1=\frac{d}{dt}\left(\frac{\partial\mathcal L}{\partial \dot q_1}\right)
+\end{equation}
+we substitute in the Euler-Lagrange equation:\begin{equation}
+    \dot{p}_1 - \frac{\partial \mathcal{L}}{\partial q_1} = Q_1 \implies \dot{p}_1 = \frac{\partial \mathcal{L}}{\partial q_1} + Q_1
+\end{equation}
+$\frac{\partial \mathcal{L}}{\partial q_1}$ is:\begin{equation}
+    \frac{\partial \mathcal{L}}{\partial q_1} = \frac{\partial\mathcal  T}{\partial q_1} - \underbrace{\frac{\partial \mathcal V}{\partial q_1}}_{G_1}
+\end{equation}
+the kinetic energy does not depend on $q_1$, hence:\begin{equation}
+    \boxed{\dot{p}_1 = -G_1 + Q_1}.
+\end{equation}
+\begin{boxobservation}{}{}
+$p_1$ is the total angular momentum of the two-link system about the fixed
+ground hinge. Its rate of change is determined by the gravitational moment
+and any torque applied at the ground hinge. The elbow motor is internal
+and cannot change the total angular momentum directly.
+\end{boxobservation}
+\noindent Let's analyze the \textit{natural equilibria} $(\tau=0)$, these are the solutions of $\mathbf G(\q)=\mathbf 0$:\begin{align}
+    &G_2=0\implies \sin(q_1+q_2)=0\implies q_1+q_2\in \{0,\pi\}\\
+    &G_1=0\implies a\sin q_1=0\implies q_1\in \{0,\pi\}
+\end{align} 
+hence also $q_2\in\{0,\pi\}$. So there are four natural equilibria, as shown in Figure \ref{double_pendulum_equilibria}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/double_pendulum_equilibria.eps}
+    \caption{The four natural equilibria of the double pendulum.}
+    \label{double_pendulum_equilibria}
+\end{figure}
+\noindent The Hessian of the potential energy, that is the \textit{stiffness of the gravity} is:\begin{equation}
+    K(\q)=\frac{\partial^2\mathcal V}{\partial \q^2}=\begin{pmatrix}
+a \cos q_1 + b \cos(q_1 + q_2) & b \cos(q_1 + q_2) \\
+b \cos(q_1 + q_2) & b \cos(q_1 + q_2)
+\end{pmatrix}
+\end{equation}
+with the determinant being\begin{equation}
+    \det K = ab\cos q_1\cos(q_1+q_2).
+\end{equation}
+Let's see which of these equilibria are stable, this can be seen from the determinant and the diagonal entries of $K(\q_e)$:\begin{itemize}
+    \item $q_1=q_2=0\implies \det K=ab$, the matrix is positive definite, this is a stable equilibrium, 0 natural modes are unstable.
+    \item $q_1=0, q_2=\pi\implies \det K=-ab$, the matrix has one positive eigenvalue and one negative, 1 natural mode is unstable.
+    \item $q_1=\pi, q_2=\pi\implies \det K=-ab$, the matrix has one positive eigenvalue and one negative, 1 natural mode is unstable.
+    \item $q_1=\pi, q_2=0\implies \det K=ab$, the matrix is negative definite, this is an unstable equilibrium, 2 natural modes are unstable.
+\end{itemize}
+The inertia matrix determines how rapidly perturbations grow, but not how many unstable modes exist. Let's now analyze the \textbf{forced equilibria}, with two actuators any configuration can be held in equilibrium, with only one actuator a constant torque can hold only some configurations, but far fewer than for an arm with two motors.\bigskip 
+
+\noindent Consider the \textit{pendubot}, we can't apply directly a torque on $q_2$, so $G_2$ must be zero, hence:\begin{equation}\label{eq_pendu_1}
+    q_1+q_2\in \{0,\pi\}
+\end{equation}
+and $G_1$ must be balanced by $\tau$:\begin{equation}
+    a\sin q_1+b\underbrace{\sin(q_1+q_2)}_0=\tau\implies \tau_e=a\sin q_1
+\end{equation}
+these equilibria are easy to visualize, the first link can be at any angle, while the second link must point upward or downward. The configurations that require the highest torque to be held are at $q_1=\pm\frac{\pi}{2}$ (horizontal link).
+Now consider the \textit{acrobot}, in this case it is the first component of the gravity vector that must be zero:\begin{equation}
+     a\sin q_1+b\sin (q_1+q_2)=0
+\end{equation}
+this means that $q_1$ and $q_2$ should satisfy the following relation:\begin{equation}\label{eq_acro_1}
+    \tan q_1=-\frac{b\sin q_2}{a+b\cos q_2}
+\end{equation}
+this defines a curve in the configuration space, the second term of $\mathbf G(\q)$ must be sustained by the actuator's torque:\begin{equation}\label{eq_acro_2}
+    \tau_e=b\sin(q_1+q_2).
+\end{equation}
+For any value of $q_2$, there exists a forced equilibrium\footnote{
+    This does not mean that any value of $q_2$ can be stabilized with a controller.
+}, this can be seen by fixing $q_2^*$ and solving Equations \eqref{eq_acro_1} and \eqref{eq_acro_2} to find the respective value of $q_1$ and the necessary torque $\tau_e$. For $q_1$ instead, only a certain subset of $[-\pi,\pi]$ can be a forced equilibrium, it can be proved that $q_1$ can be a forced equilibrium if and only if\begin{equation}\label{eq_acro_3}
+    |\sin q_1|\le \frac{b}{a}.
+\end{equation}
+\textbf{Physical interpretation}: If you tilt the first link beyond this critical angle (for example horizontally to $q_1^* = \frac{\pi}{2}$), not even rotating the second link completely to the opposite side will allow its center of gravity to counterbalance the gravitational moment of the first link. The system will inevitably fall. Clearly, if $a=b$, then any $q_1$ satisfies Equation \eqref{eq_acro_3}. 
+
+Now let's analyze which of these forced equilibria are stable.
+\begin{boxproposition}{Stable Forced Equilibria of the Double Pendulum}{}
+    For both the acrobot and the pendubot, a forced equilibrium is stable if and only if \begin{equation}
+        \cos q_1>0, \quad \cos(q_1+q_2)>0
+    \end{equation}
+    that is realized when \textit{both links} point below the horizontal.
+\end{boxproposition}
+\noindent\textit{Proof}: This can be seen by considering the gravity stiffness matrix $K$:
+$$K=\begin{pmatrix}
+a \cos q_1 + b \cos(q_1 + q_2) & b \cos(q_1 + q_2) \\
+b \cos(q_1 + q_2) & b \cos(q_1 + q_2)
+\end{pmatrix}$$
+the equilibrium is stable if $K$ is positive definite, hence its determinant and the last diagonal entry must be positive:\begin{align}
+    &K_{22}=b \cos(q_1 + q_2)>0\implies \cos(q_1 + q_2)>0\\
+    &\det K = ab\cos q_1\underbrace{\cos(q_1+q_2)}_{\text{must be }>0}>0\implies \cos q_1>0.
+\end{align}
+\hfill$\blacksquare$
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/unstable_forced_pend.eps}
+\end{figure}
+\noindent Now we plot on the plane $[-\pi,\pi]^2$ (that is a naive representation of the configuration space) the curves that define the forced equilibrium points. For the pendubot we consider the pairs $(q_1,q_2)$ that satisfy Equation \eqref{eq_pendu_1}. The plot is shown in Figure \ref{fig:forced_pendubot}, the red solid line represents the stable equilibria. For the acrobot the equilibria are shown in Figure \ref{fig:forced_acrobot}, these are the points that satisfy Equation \eqref{eq_acro_1}.
+
+\begin{figure}[H]
+    \centering
+    % --- Prima immagine (sinistra) ---
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}[scale=0.7]
+        \begin{axis}[axis equal image,xmin=-pi,xmax=pi,ymin=-pi,ymax=pi,
+        xtick={-pi,0,pi},ytick={-pi,0,pi},xticklabels={$-\pi$,0,$\pi$},yticklabels={$-\pi$,0,$\pi$},
+        xlabel=$q_1$,ylabel=$q_2$,grid=both,no markers,samples=2]
+        \addplot[blue,dashed,domain=-pi:-pi/2]{-x};
+        \addplot[blue,dashed,domain=pi/2:pi]{-x};
+        \addplot[blue,dashed,domain=0:pi]{pi-x};
+        \addplot[blue,dashed,domain=-pi:0]{-pi-x};
+        \addplot[red,thick,domain=-pi/2:pi/2]{-x};
+        \end{axis}
+        \end{tikzpicture}
+        \caption{Forced equilibria of the pendubot.}
+        \label{fig:forced_pendubot}
+    \end{subfigure}
+    \hfill % Spazio elastico tra le due figure
+    % --- Seconda immagine (destra) ---
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \def\f{-rad(atan(0.736*sin(deg(x))/(2.943+0.736*cos(deg(x)))))}
+        \begin{tikzpicture}[scale=0.7]
+        \begin{axis}[axis equal image,xmin=-pi,xmax=pi,ymin=-pi,ymax=pi,
+        xtick={-pi,0,pi},ytick={-pi,0,pi},xticklabels={$-\pi$,0,$\pi$},yticklabels={$-\pi$,0,$\pi$},
+        xlabel=$q_1$,ylabel=$q_2$,grid=both,no markers,samples=100]
+        \addplot[blue,dashed,domain=-pi:-1.824]({\f},{x});
+        \addplot[blue,dashed,domain=1.824:pi]({\f},{x});
+        \addplot[blue,dashed,domain=0:pi]({\f+pi},{x});
+        \addplot[blue,dashed,domain=-pi:0]({\f-pi},{x});
+        \addplot[red,thick,domain=-1.824:1.824]({\f},{x});
+        \end{axis}
+        \end{tikzpicture}
+        \caption{Forced equilibria of the acrobot. The reference values are $a=2.943$ and $b = 0.736$.}
+        \label{fig:forced_acrobot}
+    \end{subfigure}
+    \caption{Forced equilibrium curves in the configuration space.}
+    \label{fig:forced_equilibria}
+\end{figure}
+Now let's linearize the model about the equilibria $(0,0)$ and $(0,\pi)$ (we use numbers instead of symbols with an arbitrary choice of the dynamic parameters). Since $\mathbf h$ is quadratic in $\dq$, the linearized model is $M_e\delta\ddq+K_e\delta\q=B\delta\tau$, where $M_e$ and $K_e$ depend on the equilibrium:\begin{align}
+    (0,0):&\quad {M}_e = \begin{pmatrix} 0.135 & 0.0375 \\ 0.0375 & 0.015 \end{pmatrix}, \qquad {K}_e = \begin{pmatrix} 3.679 & 0.736 \\ 0.736 & 0.736 \end{pmatrix}\\
+    (0,\pi):&\quad {M}_e = \begin{pmatrix} 0.045 & -0.0075 \\ -0.0075 & 0.015 \end{pmatrix}, \qquad {K}_e = \begin{pmatrix} 2.207 & -0.736 \\ -0.736 & -0.736 \end{pmatrix}
+\end{align}
+We have to compute:\begin{equation}
+    \mathbf b=M_e^{-1}B=\begin{cases}
+        \begin{pmatrix}
+            24.2\\-60.6
+        \end{pmatrix}&\text{ pendubot at }(0,0)\\ \\
+         \begin{pmatrix}
+            -60.6\\218.2
+        \end{pmatrix}&\text{ acrobot at }(0,0)\\ \\
+        \begin{pmatrix}
+            24.2\\12.1
+        \end{pmatrix}&\text{ pendubot at }(0,\pi)\\ \\
+         \begin{pmatrix}
+            12.1\\72.7
+        \end{pmatrix}&\text{ acrobot at }(0,\pi)
+    \end{cases}
+\end{equation}
+the linearized model $\delta\ddq=-M_e^{-1}K_e\delta\q+\mathbf b\delta\tau$ is\begin{equation}
+    \delta\ddq=\begin{pmatrix}
+        -44.6&26.8\\62.4&-115.9 
+    \end{pmatrix}\delta\q+\mathbf b\delta\tau\quad\text{at }(0,0),\qquad
+    \delta\ddq=\begin{pmatrix}
+        -44.6&26.8\\26.8&62.4 
+    \end{pmatrix}\delta\q+\mathbf b\delta\tau\quad\text{at }(0,\pi).
+\end{equation}
+Both entries of $\mathbf b$ are nonzero: the single motor accelerates both joints at
+once, in opposite senses at $(0,0)$ and in the same sense at $(0,\pi)$.\bigskip
+
+ 
+In an underactuated two-link manipulator, the actuator influences the unactuated (passive) joint exclusively through the off-diagonal inertial coupling term:
+\[
+M_{12}(q_2) = I_2 + m_2 l_{c2}^2 + m_2 l_1 l_{c2} \cos q_2.
+\]
+Starting from rest and neglecting gravity, an acceleration $\ddot{q}_1$ imposed on the actuated shoulder joint induces an acceleration at the passive elbow joint given by $\ddot{q}_2 = -\frac{M_{12}(q_2)}{M_{22}} \ddot{q}_1$, where $M_{22} = I_2 + m_2 l_{c2}^2 > 0$. Depending on the elbow angle $q_2$ and the mechanical design, the dynamic coupling exhibits the following regimes:
+
+\begin{itemize}
+    \item \textbf{Extended arm ($q_2 = 0$):} The coupling term $M_{12}(q_2)$ is strictly positive. Consequently, $\ddot{q}_2$ has the opposite sign of $\ddot{q}_1$, meaning the second link lags behind due to inertia.
+    \item \textbf{Zero-coupling singularity:} As the elbow bends, $M_{12}(q_2)$ decreases. If the physical parameters satisfy $I_2 + m_2 l_{c2}^2 \le m_2 l_1 l_{c2}$, there exists a singular configuration
+    \[
+    q_2^* = \pm \arccos\left(-\frac{I_2 + m_2 l_{c2}^2}{m_2 l_1 l_{c2}}\right)
+    \]
+    where $M_{12}(q_2^*) = 0$. At this angle, inertial coupling vanishes completely, rendering the passive joint instantaneously uncontrollable via joint acceleration.
+    \item \textbf{Folded arm ($|q_2| > |q_2^*|$):} Beyond the singular angle, $M_{12}(q_2)$ becomes negative, causing the induced acceleration $\ddot{q}_2$ to share the same sign as $\ddot{q}_1$.
+    \item \textbf{Always-coupled design:} Conversely, if the structural condition $I_2 + m_2 l_{c2}^2 > m_2 l_1 l_{c2}$ holds (for instance, with a sufficiently short first link $l_1$), $M_{12}(q_2)$ remains strictly positive across the entire workspace and inertial coupling never vanishes.
+\end{itemize}
+\subsection{Reaction-Wheel Pendulum}
+This system is a special case of the acrobot, obtained by setting $l_{c2}=0$: the second link is replaced by a motor-driven wheel attached at the end of the pendulum, which, owing to inertial coupling, also moves the pendulum.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/reaction_wheel.png}
+\end{figure}
+\noindent We denote by $I_b$ the inertia about the pivot of the whole system when the wheel is locked, excluding the wheel's own rotational inertia, and by $I_w$ the inertia of the wheel about its axle (so that the total inertia of the locked system is $I_b+I_w$). The angle $q_1$ is the pendulum angle ($q_1=0$ downward, $q_1=\pi$ upward), and $q_2$ is the wheel angle relative to the pendulum. The energy is
+\begin{align}
+    \mathcal T&=\frac{1}{2}I_b\dot q_1^2+\frac{1}{2}I_w(\dot q_1+\dot q_2)^2\\
+    \mathcal V&=-\kappa\cos q_1
+\end{align}
+where we defined $\kappa:=m_{\text{tot}}gd$, with $m_{\text{tot}}$ the total mass and $d$ the distance from the pivot to the center of mass of the whole system.
+The dynamic model is
+\begin{equation}
+    \begin{pmatrix}
+        I_b+I_w&I_w\\I_w&I_w 
+    \end{pmatrix}\begin{pmatrix}
+        \ddot q_1\\\ddot q_2 
+    \end{pmatrix}+\begin{pmatrix}
+        \kappa\sin q_1\\ 0
+    \end{pmatrix}=\begin{pmatrix}
+       0\\ \tau
+    \end{pmatrix}.
+\end{equation}
+The second equation of the model is
+\begin{equation}
+    I_w(\ddot q_1+\ddot q_2)=\tau .
+\end{equation}
+It expresses the fact that the actuator accelerates the wheel with respect to an \textit{inertial reference frame}, since $\ddot q_1+\ddot q_2$ is the absolute angular acceleration of the wheel. If we subtract the second equation from the first, we obtain
+\begin{equation}\label{second_reaction_wheel}
+    I_b\ddot{q}_1 + \kappa \sin q_1 = -\tau .
+\end{equation}
+This represents the principle of action and reaction: the torque $\tau$ applied by the motor to the wheel generates an equal and opposite reaction torque $-\tau$ on the pendulum body.
+
+This system is a simplified version of the two-link pendulum, in which the inertia matrix is constant and there are no centrifugal or Coriolis terms. The two generalized momenta are
+\begin{align}
+    p_1&=(I_b+I_w)\dot q_1+I_w\dot q_2\implies \dot p_1=-\kappa\sin q_1\\
+    p_2&=I_w(\dot q_1+\dot q_2)\implies \dot p_2=\tau.
+\end{align}
+The momentum $p_1$ represents the overall angular momentum of the entire system (body and wheel) about the fixed pin. Its variation depends only on the gravitational torque ($-\kappa \sin q_1$), because the motor torque $\tau$ is an internal torque that simply transfers angular momentum between the wheel and the body without creating new momentum. If the motor is off ($\tau=0$), the pendulum moves under gravity alone, while the wheel keeps a constant absolute angular speed ($p_2$ is constant).
+
+If there is no gravity, $p_1$ is constant since $\kappa=0$. If the system starts at rest, then $p_1=0$ and
+\begin{equation}
+    (I_b + I_w)\dot{q}_1 + I_w\dot{q}_2 = 0 .
+\end{equation}
+Integrating this equation over time, we derive a holonomic constraint on the configuration:
+\begin{equation}
+    (I_b + I_w)q_1 + I_w q_2 = c\implies q_2=\frac{c-(I_b + I_w)q_1}{I_w}
+\end{equation}
+for some $c\in \R$. For example, for the numerical reference value $I_b=40I_w$, to rotate the pendulum by $10^\circ$ the actuator has to rotate the wheel by $410^\circ$ in the opposite direction. Furthermore, since the equation directly relates the angles, if the wheel is returned to its initial position, the body also returns exactly to where it was.
+\begin{itemize}
+    \item The variation in time of $p_1$ is due to gravity.
+    \item The variation in time of $p_2$ is due to the actuator.
+\end{itemize}
+Let us analyze the \textit{equilibria}. At rest, the dynamic model reduces to
+\begin{equation}
+    \begin{pmatrix}
+        \kappa\sin q_1\\ 0
+    \end{pmatrix}=\begin{pmatrix}
+       0\\ \tau
+    \end{pmatrix}
+\end{equation}
+so
+\begin{align}
+    &\kappa\sin q_1=0\implies q_1\in\{0,\pi\}\\
+    &0=\tau\implies \tau=0.
+\end{align}
+Hence the angular position of the wheel ($q_2$) is arbitrary: it does not influence the equilibrium, while the pendulum must be in the downward or upward position.
+
+One may think that it should be possible to hold a constant nonzero $q_1=\bar q_1$ (with $\bar q_1\notin\{0,\pi\}$) by imposing a constant torque that balances gravity in Equation \eqref{second_reaction_wheel}:
+\begin{align}
+     &I_b\ddot{q}_1 + \kappa \sin \bar q_1 = -\tau\\
+     &\text{set }\bar\tau=-\kappa \sin \bar q_1\implies\\
+     &I_b\ddot{q}_1 =0\implies \ddot q_1=0.
+\end{align}
+However, by the principle of action and reaction, this constant torque also acts on the second equation:
+\begin{equation}
+    I_w(\ddot q_1+\ddot q_2)=\bar\tau\implies \ddot q_2=\frac{\bar\tau}{I_w}
+\end{equation}
+which makes $q_2$ accelerate at a constant (nonzero) rate; hence this is not an equilibrium.
+\begin{boxobservation}{}{}
+    In order to hold a constant $q_1$ different from $0$ or $\pi$, the reaction wheel must have a constant nonzero acceleration.
+\end{boxobservation}
+Since a real motor has a maximum achievable speed, the rotation speed $\dot{q}_2$ of the wheel represents a finite resource:
+\begin{itemize}
+    \item Each corrective action to stabilize the pendulum around the vertical ($q_1 = \pi$) consumes part of this budget by accelerating the wheel.
+    \item A good balance controller must not only stabilize the angle $q_1$ of the body, but must also bring the speed $\dot{q}_2$ of the wheel back to zero once balance has been recovered, so as not to run out of room to maneuver.
+\end{itemize}
+Now let us linearize the system by considering small variations $\delta\q$ around an equilibrium, in particular the \textit{upright equilibrium} ($q_1=\pi$). The dynamics of the pendulum (Equation \eqref{second_reaction_wheel}) become
+\begin{align}
+    &I_b\delta\ddot q_1-\kappa\delta q_1=-\delta\tau\\\implies
+    &\label{linearized_pendulum_eq}\delta\ddot{q}_1 = \frac{\kappa}{I_b}\,\delta q_1 - \frac{1}{I_b}\,\delta\tau.
+\end{align}
+Since $I_b$ and $\kappa$ are positive, Equation \eqref{linearized_pendulum_eq} highlights the instability in the absence of control action ($\delta\tau=0$): any small perturbation causes the pendulum to fall exponentially. The dynamics of the wheel are
+\begin{equation}
+    \delta\ddot{q}_2 = \frac{1}{I_w}\delta\tau - \delta\ddot{q}_1 .
+\end{equation}
+Replacing $\delta\ddot q_1$ with its expression in Equation \eqref{linearized_pendulum_eq}, we get
+\begin{equation}
+    \delta\ddot{q}_2 = -\frac{\kappa}{I_b}\,\delta q_1 + \left(\frac{1}{I_b} + \frac{1}{I_w}\right)\delta\tau .
+\end{equation}
+Without control action ($\delta\tau=0$), since $\delta q_1$ diverges, $\delta q_2$ also diverges, in the direction opposite to that of $\delta q_1$. Let us summarize the properties of the reaction-wheel pendulum:
+\begin{itemize}
+    \item \textbf{Exchange of angular momentum:} the motor does not create external angular momentum, but transfers it between the wheel and the body.
+    \item \textbf{Vertical equilibria only:} the body can remain stationary only in the vertical positions ($q_1 = 0$ or $\pi$); maintaining a constant inclination away from the vertical requires a continuous torque, which causes the wheel speed to grow without bound.
+    \item \textbf{Reduction in the absence of gravity:} when $\kappa = 0$ and the system starts at rest, the condition $\dot{p}_1 = 0$ gives $p_1=0$, which integrates into a direct constraint between the angles $q_1$ and $q_2$ (a holonomic constraint).
+\end{itemize}
+\subsection{Planar VTOL}
+VTOL stands for Vertical Take-Off and Landing. This system is a planar drone that moves in the $(x,z)$ plane, can rotate about the $y$-axis, and produces a thrust force along its body vertical axis, as shown in Figure \ref{fig:vtol}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/vtol.eps}
+    \caption{Planar Vertical Take-Off and Landing System.}
+    \label{fig:vtol}
+\end{figure}
+The configuration is described by $\q=(x,z,\theta)^\top$ and the control inputs are $f$ and $\tau$, where $f$ is the thrust force along the body vertical axis and $\tau$ is the pitching moment. The energy is
+\begin{align}
+    \mathcal T&=\frac{1}{2}m_v(\dot x^2+\dot z^2)+\frac{1}{2}I\dot \theta^2 \\ 
+    \mathcal V&=m_vgz .
+\end{align}
+The virtual work produced by the inputs is
+\begin{equation}
+    \delta W=-f\sin\theta\,\delta x+f\cos\theta\,\delta z+\tau\,\delta\theta .
+\end{equation}
+Furthermore, the dynamic model is
+\begin{equation}
+    \begin{pmatrix}
+        m_v&0&0\\
+        0&m_v&0\\
+        0&0&I
+    \end{pmatrix}\ddq+\begin{pmatrix}
+        0\\m_vg\\0
+    \end{pmatrix}=\underbrace{\begin{pmatrix}
+    -\sin\theta&0\\
+    \cos\theta&0\\
+    0&1
+    \end{pmatrix}}_{B(\theta)}\begin{pmatrix}
+        f\\\tau
+    \end{pmatrix}
+\end{equation}
+or, in scalar form,
+\begin{equation}\label{vtol_model}
+    \begin{cases} m_v \ddot{x} = -f \sin\theta \\ m_v \ddot{z} + m_v g = f \cos\theta \\ I \ddot{\theta} = \tau \end{cases}.
+\end{equation}
+Notice that the inertia matrix is constant and diagonal and there are no centrifugal or Coriolis terms: the coupling between the equations arises only through the input matrix $B(\theta)$. We define $N$ as the matrix whose columns form a basis of the left null space of $B$ (i.e., the null space of $B^\top$), such that
+\begin{equation}
+    N^\top B=\mathbf 0 .
+\end{equation}
+This matrix is
+\begin{equation}
+    N^\top = \begin{pmatrix}
+        \cos\theta&\sin\theta&0
+    \end{pmatrix}.
+\end{equation}
+The matrix $N$ describes the dynamic constraint. In fact, by pre-multiplying the dynamic model by $N^\top$, we obtain
+\begin{equation}
+    N^\top(M\ddq+\mathbf G)=\underbrace{N^\top B }_{\mathbf 0^\top}\mathbf u\implies 
+    N^\top(M\ddq+\mathbf G)= 0 ,
+\end{equation}
+which must hold at all times:
+\begin{equation}
+    m_v\cos\theta\,\ddot x+m_v\sin\theta\,\ddot z +m_vg\sin\theta= 0 .
+\end{equation}
+This means that no force can be produced in the direction perpendicular to the thrust direction $(-\sin\theta,\cos\theta)$, that is, along $(\cos\theta, \sin\theta)$ in the $(x,z)$ plane: the acceleration, once gravity is accounted for, has no component along that direction. In order to move in a certain direction, the torque $\tau$ must first stabilize $\theta$ around the desired orientation, and only then can the thrust $f$ be applied. The coupling is thus given by the configuration (through $B(\theta)$) and not through the inertial dynamics; this system is in fact very similar to the unicycle. Let us analyze the equilibria. Setting the accelerations to zero in Equation \eqref{vtol_model}, we get
+\begin{align}
+    &-f\sin\theta=0\implies\theta_e\in\{0,\pi\}\ (\text{mod } 2\pi)\\
+    &m_vg=f\cos\theta\implies f_e=\pm m_vg\quad(+\text{ for }\theta_e=0,\ -\text{ for }\theta_e=\pi)\\
+    &\tau_e=0 .
+\end{align}
+The position $(x,z)$ is arbitrary; what matters is that $\theta$ is $0$ or $\pi$ and that the thrust balances gravity. Clearly, to maintain a constant $\theta$ the torque $\tau$ must be zero. Let us now examine the linearized model about an equilibrium. Since $\mathbf G$ is constant, $K_e$ is the zero matrix, and the model is
+\begin{equation}
+    \begin{pmatrix} m_v & 0 & 0 \\ 0 & m_v & 0 \\ 0 & 0 & I \end{pmatrix} \begin{pmatrix} \delta\ddot{x} \\ \delta\ddot{z} \\ \delta\ddot{\theta} \end{pmatrix} + \underbrace{\begin{pmatrix} 0 & 0 & m_v g \\ 0 & 0 & 0 \\ 0 & 0 & 0 \end{pmatrix}}_{-\frac{\partial B\mathbf u_e}{\partial \theta}\big|_{\theta=\theta_e}} \begin{pmatrix} \delta x \\ \delta z \\ \delta\theta \end{pmatrix} = \begin{pmatrix} 0 & 0 \\ \pm 1 & 0 \\ 0 & 1 \end{pmatrix} \begin{pmatrix} \delta f \\ \delta\tau \end{pmatrix}.
+\end{equation}
+The three decoupled equations in scalar form are
+\begin{align}
+   \label{x_dyn} \delta\ddot x&=-g\,\delta\theta\\ 
+    \delta\ddot z&=\pm\frac{\delta f}{m_v}\\
+    \delta\ddot\theta&=\frac{\delta\tau}{I}.
+\end{align}
+The dynamics of $\delta z$ and $\delta\theta$ are simple double integrators, while the dynamics of $\delta x$ form a chain of four integrators starting from $\delta\tau$ (as can be seen by differentiating Equation \eqref{x_dyn} twice):
+\begin{equation}
+    \frac{d^4\delta x}{dt^4}=-g\frac{d^2\delta\theta}{dt^2}=-\frac{g}{I}\delta\tau .
+\end{equation}
+\subsection{The Input Matrix in Underactuated Systems}
+An underactuated system can arise in two distinct ways:
+\begin{itemize}
+    \item \textbf{Pendulum-type systems:} at least one generalized coordinate $q_u$ has no dedicated actuator (motor) and can only be controlled indirectly through \textit{inertial coupling} with the actuated coordinates $q_a$.
+    \item \textbf{VTOL systems:} the direction in which the actuation acts depends on the configuration; the thrust force has a fixed direction in the body frame and must be aimed by rotating the vehicle.
+\end{itemize}
+In both cases, there exists a linear combination of the equations of motion that contains no control input $\mathbf{u}$ (i.e., $N^\top(\mathbf{q})B(\mathbf{q}) = \mathbf{0}$).
+Let us analyze this concept in more detail. Let $m$ be the dimension of the configuration space (the number of generalized coordinates), and let $p$ be the number of independent inputs (usually, the number of actuators), that is,
+\begin{equation}
+    p=\max_\q\operatorname{rank}B(\q).
+\end{equation}
+If $p<m$, the system is underactuated, and there exists a matrix
+\begin{equation}
+    N(\q)\in \R^{m\times (m-p)}
+\end{equation}
+such that $N^\top(\q)B(\q)=\mathbf 0$. With $N(\q)$ we can identify exactly $m-p$ equations in which the control inputs do not appear:
+\begin{equation}
+    N^\top(\q)\left(
+        M(\q)\, \ddq+\mathbf h(\q,\dq)+\mathbf G(\q)
+    \right)=\mathbf 0 .
+\end{equation}
+Since no control input appears in them, these equations define \textbf{conditions that every motion must satisfy}, and hence a \textit{constraint}.
+\begin{boxobservation}{}{}
+    The matrix $B(\q)$ is not uniquely defined: it depends on the choice of coordinates. For example, with a coordinate transformation $\q=f(\mathbf z)$ we have $B_z=\left(\frac{\partial f}{\partial\mathbf z}\right)^{\!\top}B$. Despite that, its maximum rank is fixed and independent of the choice of coordinates (provided the transformation is invertible).
+\end{boxobservation}
+If the matrix $B(\q)$ has maximum rank $m$ but loses rank in some particular configurations, the system is not underactuated; rather, it exhibits an actuation singularity of a fully actuated robot.
