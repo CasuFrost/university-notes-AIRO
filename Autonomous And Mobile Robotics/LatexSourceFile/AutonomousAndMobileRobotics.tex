@@ -2633,5 +2633,190 @@ Hence, to connect a generic configuration to the GVD, we move in the direction o
     \centering
     \includegraphics[width=0.35\textwidth]{images/retraction2.png}
 \end{figure}
+\noindent
+\begin{minipage}[c]{0.62\textwidth}
+    It is important that the retraction moves the point in the direction given by $\nabla_\q\gamma$: this guarantees that the point $\q_0$ is connected to $r(\q_0)$. By moving towards the closest point to $\q_0$ on $\mathcal V(\mathcal C_{\text{free}})$, connectivity might not be preserved; an example is shown in Figure \ref{connec_pres}. The retraction method is complete: if a solution exists, it returns that solution, else it reports a failure. It is a multiple-query algorithm, since the GVD has to be generated only once, and then it can be used for any possible path query. Its time complexity as a function of the number of vertices $v$ of $\mathcal C_{\text{free}}$ is $O(v\log v)$ for $\mathcal C\subseteq\R^2$ (in general, the complexity is exponential in the dimension of the configuration space).
+\end{minipage}%
+\hfill
+\begin{minipage}[c]{0.35\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/connectivity_preservation.eps}
+    \captionof{figure}{$\q^*$ is closer to $\q_0$, but not on the same connected component of $\mathcal C_{\text{free}}$.}
+    \label{connec_pres}
+\end{minipage}
+\subsection{Exact Decomposition Methods}
+The idea behind this algorithm is to decompose $\mathcal C_{\text{free}}$ in simpler regions called \textit{cells}; usually these regions have a shape such that it is easy to compute the path between two configurations in the same region. They are also chosen in order to make easy the identification of a path between two adjacent cells, hence each cell will represent a node of a graph, and a path on $\mathcal C_{\text{free}}$ can be found by considering the connectivity on such graph.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/decomposition_1.eps}
+\end{figure}
+We still live in the assumption that $\mathcal C_{\text{free}}$ is a bounded polygonal subset of $\mathcal C\subseteq\R^2$; a simple choice for the cells is to use \textit{variable shape convex polygons}, in this way:
+\begin{itemize}
+    \item Two configurations in the same cell can be safely connected
+    by a line segment.
+    \item Two configurations in adjacent cells can be safely connected
+going through the midpoint of their common boundary.
+\end{itemize}
+One implementation of this method is the \textbf{sweep-line algorithm}: in $\mathcal{C}\subseteq\R^2$ a vertical line is swept from left to right, every time it encounters a vertex of $\mathcal{C}_{\text{free}}$, it creates one convex cell (a triangle or a trapezoid).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/sweep_line.eps}
+\end{figure}
+\noindent The result is a trapezoidal decomposition; from this one can build the connectivity graph, identify the nodes (cells) where $\q_s$ and $\q_g$ lie, and use the graph to find a path between the two cells. The safe path is extracted from the polyline joining the midpoints of common boundaries between two consecutive cells. The set of cells that form a path between two configurations is called \textbf{channel}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/sweep_line2.png}
+\end{figure}
+\begin{algorithm}[H]
+\caption{Exact Cell Decomposition}\label{alg:cell_decomposition}
+\begin{algorithmic}[1]
+\State\textbf{Input}: initial and goal configurations $\q_s,\q_g$; the free configuration space $\mathcal C_{\text{free}}$.
+\State Compute a convex polygonal decomposition of $\mathcal C_{\text{free}}$.
+\State Build the associated connectivity graph $C$.
+\State Search $C$ for a channel of cells from $c_s$ to $c_g$, the cells containing $\q_s$ and $\q_g$ respectively.
+\State If such a channel is found, extract and return a solution path consisting of:
+\Statex \hspace{\algorithmicindent} a. a line segment from $\q_s$ to the midpoint of the common boundary between the first two cells;
+\Statex \hspace{\algorithmicindent} b. line segments between the midpoints of consecutive common boundaries;
+\Statex \hspace{\algorithmicindent} c. a line segment from the midpoint of the common boundary between the last two cells to $\q_g$;
+\Statex otherwise, return failure.
+\end{algorithmic}
+\end{algorithm}
+\noindent Like the retraction method, the decomposition method is a multi-query algorithm. Furthermore, it is complete and its complexity in the number of vertices $v$ is $O(v\log v)$, considering the cost of the sweep and the complexity of $A^\star$ in finding the minimum path between two vertices on the connectivity graph. A channel is more flexible than a roadmap because it
+contains an infinity of paths; this may be exploited to
+take into account nonholonomic constraints or to
+avoid unexpected obstacles during the motion. Furthermore, the solution path returned is a union of line segments, but can be smoothed via curve fitting. If $\mathcal C\subseteq \R^3$, a sweeping plane is used to construct polyhedral cells.
+\subsection{Approximate Decomposition}
+One way to construct a cell decomposition in a faster and recursive way is through tiles (squares). This method starts with a coarse grid, and then locally increases the resolution by using cells that are tiles of different dimensions. The idea of the algorithm (in $\mathcal C\subseteq\R^2$) is the following:\begin{itemize}
+    \item First, the configuration space (assumed to be a square) is divided into four identical tiles.
+    \item Each tile $\mathcal C_{t}$ is classified as follows:\begin{itemize}
+        \item If the entire tile is in $\mathcal C_{\text{free}}$ ($\mathcal C_{t}\cap \mathcal C_{\text{free}}=\mathcal C_{t}$), it is labeled as \texttt{free}.
+        \item  If the entire tile is in $\mathcal C\mathcal O$ ($\mathcal C_{t}\cap \mathcal C\mathcal O=\mathcal C_{t}$), it is labeled as \texttt{occupied}.
+        \item If $\mathcal C_{t}\cap \mathcal C\mathcal O\ne \emptyset$ and 
+        $\mathcal C_{t}\cap  \mathcal C_{\text{free}}\ne \emptyset$, it is labeled as \texttt{mixed}.
+    \end{itemize}
+    \item Recursively repeat the process for each tile marked as \texttt{mixed}.
+\end{itemize}
+A minimum size for the tiles is enforced in order to guarantee that the algorithm terminates at some point. After having constructed the approximate decomposition with tiles, the connectivity graph is built and a path (if it exists) is found.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/approximate_decomposition.png}
+\end{figure}
+Unlike the exact case, in approximate decomposition a
+cell boundary does not correspond to a change in the
+spatial constraints: hence, the implementation only requires
+recursive cell subdivision and collision checking. The method is conceptually applicable to configuration
+spaces of arbitrary dimension; however, the complexity is
+still exponential in the dimension of $\mathcal C$.
+\section{Probabilistic Methods}
+The \textit{sampling-based} probabilistic methods outperform deterministic methods; the general procedure to build a roadmap is the following:\begin{itemize}
+    \item sample a configuration $\q$ from $\mathcal C$,
+    \item compute $\mathcal B(\q)$ through forward kinematics,
+    \item check if $\mathcal B(\q)\cap \mathcal O_i=\emptyset$ for all $i$,
+    \item if so, $\q\in\mathcal C_{\text{free}}$ and $\q$ can be added to the roadmap.
+\end{itemize}
+In this way a preliminary computation of $\mathcal C\mathcal O$ is avoided, and an approximation of $\mathcal C_{\text{free}}$ is built as a network of connected configurations.
+\subsection{Probabilistic Roadmap (PRM)}
+The simplest sampling-based algorithm is called Probabilistic Roadmap; it uses a fixed parameter $\epsilon$, and at each iteration it executes the following steps:\begin{enumerate}
+    \item Extract a sample $\q\in\mathcal C$ with a \textit{uniform probability distribution}.
+    \item Compute $\mathcal B(\q)$.
+    \item If $\q\in\mathcal C_{\text{free}}$, add $\q$ to the roadmap, else discard it.
+    \item Let $\q_{\text{near}}$ be the closest configuration to $\q$ already stored in the roadmap:\begin{enumerate}
+        \item If $\|\q_{\text{near}}-\q\|\le \epsilon$, compute the \textit{local path} between $\q$ and $\q_{\text{near}}$.
+        \item If such local path is completely contained in $\mathcal C_{\text{free}}$, mark $\q$ and $\q_{\text{near}}$ as \texttt{connected}.
+    \end{enumerate}
+\end{enumerate}
+The local path between $\q$ and $\q_{\text{near}}$ can be constructed in various ways, and its construction is delegated to a procedure called \textbf{local planner}. The simplest example of local path is a line segment.
+The procedure is terminated when a maximum number of iterations is reached, or the number of connected components becomes smaller than a threshold.
+
+There is a path between two configurations $\q_s$ and $\q_g$ if they can be connected to the same connected component of the roadmap; the local planner has the task to connect $\q_s$ and $\q_g$ to the roadmap.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/PRM.pdf}
+\end{figure}
+The PRM method is \textbf{probabilistically complete}: the probability of finding a solution (if it exists) converges to 1 as the number of iterations goes to infinity. For PRM, the time needed to find a solution in high dimensional spaces is observed to be orders of magnitude smaller than that of the classical deterministic planners.
+
+This method fails to find paths that pass through narrow passages, since the probability of sampling a point in a narrow region (and of finding sufficiently close points to connect them) is small. One way to approach this problem is to \textit{bias} the sampling towards these narrow passages:\begin{itemize}
+    \item one may also store the sampled configurations in $\mathcal C\mathcal O$ and try to sample points that lie on the line segment that joins two of these configurations.
+\end{itemize}
+This method is multi-query: the roadmap generated can be used to search a path between two arbitrary configurations.
+\subsection{Rapidly-exploring Random Tree (RRT)}
+This method drops the multi-query property to increase the speed: it quickly finds the path (if it exists) between two specific configurations $\q_s,\q_g$. It is based on the generation of a tree, with $\q_s$ as the root. When it samples a configuration, instead of adding it directly to the tree, it generates a new configuration that is close to the already generated tree, in the direction of the sampled configuration. The procedure of each iteration, which has a fixed parameter $\delta$, is the following:\begin{itemize}
+    \item Extract a sample $\q_{\text{rand}}\in\mathcal C$ with a \textit{uniform probability distribution}.
+    \item Let $\q_{\text{near}}$ be the closest configuration to $\q_{\text{rand}}$ that is already stored in the tree.
+    \item Let $\q_{\text{new}}$ be the point at distance $\delta$ from $\q_{\text{near}}$ that lies on the line segment between $\q_{\text{near}}$  and $\q_{\text{rand}}$:\begin{equation}
+        \q_{\text{new}}=\q_{\text{near}}+\delta\frac{\q_{\text{rand}}-\q_{\text{near}}}{\|\q_{\text{rand}}-\q_{\text{near}}\|}.
+    \end{equation}
+    \item Check if the segment from $\q_{\text{near}}$ to $\q_{\text{new}}$, that is:\begin{equation}
+        \q_{\text{near}}+s(\q_{\text{new}}-\q_{\text{near}}), \quad s\in[0,1]
+    \end{equation}
+    is completely in $\mathcal C_{\text{free}}$, if so, add $\q_{\text{new}}$ to the tree, else discard it.
+\end{itemize}
+$\q_{\text{new}}$ is generated in the ``direction'' of $\q_{\text{rand}}$; clearly, for a general manifold $\mathcal C$ this direction is the geodesic between $\q_{\text{rand}}$ and $\q_{\text{near}}$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/RRT.eps}
+    \includegraphics[width=0.4\textwidth]{images/rrt.png}
+\end{figure}
+The expansion is intrinsically biased towards unexplored areas, the algorithm quickly covers $\mathcal C_{\text{free}}$, and is way more efficient than other exploration strategies. In order to optimize the search, one can \textit{introduce a bias towards the goal} $\q_g$, by expanding in an alternate way two trees, one rooted in $\q_s$ and one in $\q_g$. It is useful to introduce an $\epsilon$-greedy strategy (with $\epsilon\in (0,1)$): with probability $\epsilon$ one samples a random $\q_{\text{rand}}$, with probability $1-\epsilon$ the last added $\q_{\text{new}}$ for one tree can be used as $\q_{\text{rand}}$ for the other tree. The choice of $\epsilon$ balances the trade-off between exploration and exploitation. At some point a local planner can join two configurations of the two trees.
+\subsection{Kinodynamic RRT}
+We drop the assumption that the configuration $\q$ is free-flying in the configuration space: we want to extend the RRT algorithm to nonholonomic robots, like the unicycle. The extension can be done easily by defining a set of \textit{motion primitives}, i.e. a finite catalogue of \textbf{admissible local paths}, that are produced by a specific combination of inputs in a limited time window. In Kinodynamic RRT an admissible path between two configurations is found as a concatenation of these motion primitives. Take as an example the unicycle, where $\mathcal C=\R^2\times SO(2)$ and the kinematic model is\begin{equation}
+    \dq=\begin{pmatrix}
+        \cos\theta\\\sin\theta\\0 
+    \end{pmatrix}v+\begin{pmatrix}
+        0\\0\\1 
+    \end{pmatrix}\omega.
+\end{equation} 
+One choice of motion primitives is called \textit{Dubins car}; it defines three motion primitives in a time window $t\in [0,\Delta]$:\begin{itemize}
+    \item First motion: $(v(t),\omega(t))=(\bar v,0)$ for $t\in[0,\Delta]$ (straight line).
+    \item Second motion: $(v(t),\omega(t))=(\bar v,\bar\omega)$ for $t\in[0,\Delta]$ (curve left).
+    \item Third motion: $(v(t),\omega(t))=(\bar v,-\bar\omega)$ for $t\in[0,\Delta]$ (curve right).
+\end{itemize} 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/dubins_car.eps}
+\end{figure}
+The RRT is modified: $\q_{\text{new}}$ is generated by selecting one of the available primitives (for example, a random one, or the one that leads the unicycle closer to $\q_{\text{rand}}$). If a feasible path that is a concatenation of motion primitives exists, the probability of finding it converges to one as the number of iterations goes to infinity.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/kynodinamic_RRT.png}
+\end{figure}
+\subsection{Optimal Motion Planning}
+The PRM and the RRT seek a path joining two configurations, but they don't give any guarantee that such path optimizes some cost function (for example, the distance); in fact the probability of finding an optimal solution is zero.
+
+The RRT$^\star$ algorithm takes into account the cost needed to reach each vertex. It is identical to the RRT, but after having added a new node to the tree, it performs a \textit{rewiring} operation by considering the cost function. At each iteration:\begin{itemize}
+    \color{mGray}
+    \item Extract a sample $\q_{\text{rand}}\in\mathcal C$ with a \textit{uniform probability distribution}.
+    \item Let $\q_{\text{near}}$ be the closest configuration to $\q_{\text{rand}}$ that is already stored in the tree.
+    \item Let $\q_{\text{new}}$ be the point at distance $\delta$ from $\q_{\text{near}}$ that lies on the line segment between $\q_{\text{near}}$  and $\q_{\text{rand}}$:\begin{equation*}
+        \q_{\text{new}}=\q_{\text{near}}+\delta\frac{\q_{\text{rand}}-\q_{\text{near}}}{\|\q_{\text{rand}}-\q_{\text{near}}\|}.
+    \end{equation*}
+    \item Check if the segment from $\q_{\text{near}}$ to $\q_{\text{new}}$, that is:\begin{equation*}
+        \q_{\text{near}}+s(\q_{\text{new}}-\q_{\text{near}}), \quad s\in[0,1]
+    \end{equation*}
+    is completely in $\mathcal C_{\text{free}}$, if so, add $\q_{\text{new}}$ to the tree, else discard it.
+    \color{black}
+    \item Identify the set $Q_{\text{near}}$: the set of vertices of the tree within distance $\blueText{r(n)}$ from $\q_{\text{new}}$.
+    \item Instead of assigning $\q_{\text{near}}$ as parent of $\q_{\text{new}}$, define the parent of $\q_{\text{new}}$ as the vertex in $Q_{\text{near}}$ which
+    allows to reach $\q_{\text{new}}$  with minimum cost.
+    \item For each vertex in  $Q_{\text{near}}$, redefine its parent as $\q_{\text{new}}$ if this reduces the cost to reach the vertex.
+\end{itemize}
+$\blueText{r(n)}$ is the size of the ball around $\q_{\text{new}}$; it is not fixed and depends on the number $n$ of vertices in the tree and on the dimension $d$ of the configuration space:\begin{equation}
+    r(n)=\gamma\left(\frac{\log n}{n}\right)^{\frac{1}{d}}
+\end{equation}
+the parameter $\gamma$ is usually chosen to be greater than a given quantity:\begin{itemize}
+    \item let $\mu(\mathcal C_{\text{free}})$ be the volume of $\mathcal C_{\text{free}}$,
+    \item let $\zeta_d$ be the volume of the unit ball in $\R^d$:\begin{equation}
+        \gamma>2\left(1+\frac{1}{d}\right)^{\frac{1}{d}}\left( 
+            \frac{\mu(\mathcal C_{\text{free}})}{\zeta_d}
+        \right)^{\frac{1}{d}}.
+    \end{equation}
+\end{itemize}
+The choose-parent and rewiring procedures reduce the cost
+(if possible) of the vertices in the tree, while still
+guaranteeing probabilistic completeness. RRT$^\star$ is \textit{asymptotically optimal}: the probability of finding an optimal solution converges to one as the number of iterations goes to infinity.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/RRT_RRT_star.png}
+\end{figure}
 \end{document}
 \input{formula_sheet.tex}
