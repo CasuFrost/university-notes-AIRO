@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!DOCTYPE ipe SYSTEM "ipe.dtd">
 <ipe version="70218" creator="Ipe 7.2.28">
-<info created="D:20260930120253" modified="D:20260930141630"/>
+<info created="D:20260930120253" modified="D:20261203200842"/>
 <preamble>\usepackage{nicefrac, xfrac}</preamble>
 <ipestyle name="basic">
 <symbol name="arrow/arc(spx)">
@@ -357,16 +357,16 @@ h
 224 736 m
 224 672 l
 </path>
-<text matrix="1 0 0 1 -28 -160" transformations="translations" pos="228 704" stroke="black" type="label" width="18.307" height="6.236" depth="2.2" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(1)</text>
+<text matrix="1 0 0 1 -28 -160" transformations="translations" pos="228 704" stroke="black" type="label" width="8.333" height="6.752" depth="2.65" halign="center" valign="center" size="footnote" style="math">\hat\mu_1^t</text>
 <text matrix="1 0 0 1 -32 -172" transformations="translations" pos="228 704" stroke="0 0.502 0" type="label" width="8.333" height="3.857" depth="2.2" halign="center" valign="center" size="footnote" style="math">\mu_1</text>
 <use matrix="1 0 0 1 -36 -156" name="mark/disk(sx)" pos="224 688" size="normal" stroke="0 0.502 0"/>
-<text matrix="1 0 0 1 -4 -144" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(1)+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(1)}}</text>
+<text matrix="1 0 0 1 -8 -144" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_1^t+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(1)}}</text>
 <path matrix="1 0 0 1 -112 -112" stroke="0.502" arrow="linear/small">
 288 616 m
 288 704 l
 </path>
 <text matrix="1 0 0 1 -60 -112" transformations="translations" pos="228 704" stroke="0.502" type="label" width="6.456" height="5.519" depth="0.02" halign="center" valign="center" size="footnote" style="math">\mathbb R</text>
-<text matrix="1 0 0 1 -4 -192" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(1)-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(1)}}</text>
+<text matrix="1 0 0 1 -8 -192" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_1^t-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(1)}}</text>
 <use matrix="1 0 0 1 64 -148" name="mark/disk(sx)" pos="224 736" size="normal" stroke="black"/>
 <use matrix="1 0 0 1 64 -172" name="mark/disk(sx)" pos="224 672" size="normal" stroke="black"/>
 <use matrix="1 0 0 1 64 -144" name="mark/disk(sx)" pos="224 704" size="normal" stroke="black"/>
@@ -374,11 +374,11 @@ h
 224 736 m
 224 672 l
 </path>
-<text matrix="1 0 0 1 72 -144" transformations="translations" pos="228 704" stroke="black" type="label" width="18.307" height="6.236" depth="2.2" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(2)</text>
+<text matrix="1 0 0 1 69.0602 -144" transformations="translations" pos="228 704" stroke="black" type="label" width="8.333" height="6.752" depth="2.56" halign="center" valign="center" size="footnote" style="math">\hat\mu_2^t</text>
 <text matrix="1 0 0 1 68 -180" transformations="translations" pos="228 704" stroke="0 0.502 0" type="label" width="8.333" height="3.857" depth="2.2" halign="center" valign="center" size="footnote" style="math">\mu_2</text>
 <use matrix="1 0 0 1 64 -164" name="mark/disk(sx)" pos="224 688" size="normal" stroke="0 0.502 0"/>
-<text matrix="1 0 0 1 96 -116" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(2)+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(2)}}</text>
-<text matrix="1 0 0 1 96 -204" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(2)-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(2)}}</text>
+<text matrix="1 0 0 1 93.0602 -116" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_2^t+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(2)}}</text>
+<text matrix="1 0 0 1 93.0602 -204" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_2^t-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(2)}}</text>
 <use matrix="1 0 0 1 164 -148" name="mark/disk(sx)" pos="224 736" size="normal" stroke="black"/>
 <use matrix="1 0 0 1 164 -148" name="mark/disk(sx)" pos="224 672" size="normal" stroke="black"/>
 <use matrix="1 0 0 1 164 -152" name="mark/disk(sx)" pos="224 704" size="normal" stroke="black"/>
@@ -386,10 +386,10 @@ h
 224 736 m
 224 672 l
 </path>
-<text matrix="1 0 0 1 172 -152" transformations="translations" pos="228 704" stroke="black" type="label" width="18.307" height="6.236" depth="2.2" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(3)</text>
+<text matrix="1 0 0 1 169.06 -152" transformations="translations" pos="228 704" stroke="black" type="label" width="8.333" height="6.752" depth="2.62" halign="center" valign="center" size="footnote" style="math">\hat\mu_3^t</text>
 <text matrix="1 0 0 1 168 -164" transformations="translations" pos="228 704" stroke="0 0.502 0" type="label" width="8.333" height="3.857" depth="2.2" halign="center" valign="center" size="footnote" style="math">\mu_3</text>
 <use matrix="1 0 0 1 164 -148" name="mark/disk(sx)" pos="224 688" size="normal" stroke="0 0.502 0"/>
-<text matrix="1 0 0 1 196 -116" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(3)+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(3)}}</text>
-<text matrix="1 0 0 1 196 -180" transformations="translations" pos="228 704" stroke="black" type="label" width="61.035" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_t(3)-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(3)}}</text>
+<text matrix="1 0 0 1 193.06 -116" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_3^t+\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(3)}}</text>
+<text matrix="1 0 0 1 193.06 -180" transformations="translations" pos="228 704" stroke="black" type="label" width="51.06" height="9.829" depth="4.82" halign="center" valign="center" size="footnote" style="math">\hat\mu_3^t-\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(3)}}</text>
 </page>
 </ipe>

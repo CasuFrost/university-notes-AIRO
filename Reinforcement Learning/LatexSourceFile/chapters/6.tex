@@ -1,0 +1,831 @@
+\chapter{Direct Policy Optimization}
+\section{Policy Gradient}
+So far we have described methods to build a tabular or parametric representation of the value (or state-action value) function, which implicitly defines a policy. In this chapter we do not try to approximate $V(s)$ or $Q(s,a)$; instead, we \textit{directly} represent a parametrized policy $\pi_\btheta$ that has to be learned:
+\begin{equation}
+    a\sim \pi_\btheta(\cdot\mid s).
+\end{equation}
+The problem is to find the parameters $\btheta$ corresponding to the best policy, so we need to define a metric that measures the quality of a given policy. The \textbf{objective function} to maximize in our optimization problem is the expected cumulative reward starting from a state $s_0\sim\mu$ (with $\mu$ being the initial state distribution). For episodic tasks with horizon $H$:
+\begin{equation}
+    J(\btheta)=\VA\left[
+        \sum_{h=0}^{H-1}r(s_h,a_h)\mid s_0\sim\mu,\ s_{h+1}\sim p(\cdot\mid s_h,a_h),\ a_h\sim\pi_\btheta(\cdot\mid s_h)
+    \right].
+\end{equation}
+For infinite-horizon problems we consider the discounted cumulative reward:
+\begin{equation}
+    J(\btheta)=\VA\left[
+        \sum_{h=0}^{\infty}\gamma^hr(s_h,a_h)\mid s_0\sim\mu,\ s_{h+1}\sim p(\cdot\mid s_h,a_h),\ a_h\sim\pi_\btheta(\cdot\mid s_h)
+    \right].
+\end{equation}
+We can write the objective in a compact form as:
+\begin{equation}\label{objective_J}
+    J(\btheta)=\VA_\pit\left[\sum_{h=0}^{\infty}\gamma^hr_h\right].
+\end{equation}
+In this chapter we explore only gradient-based methods; other algorithms such as CEM, CMA-ES and hill climbing are not considered here. A simple and general way to optimize a parametrized policy is the policy gradient method which, under suitable step-size conditions, is guaranteed to converge to a local maximum of $J(\btheta)$. The general idea is to iteratively update the weights as:
+\begin{equation}
+    \btheta_{t+1}=\btheta_t+\eta\nabla_\btheta J(\btheta_t)
+\end{equation}
+with $\eta\in\R^+$ being the step size. The main question is: how do we compute the gradient $\nabla_\btheta J$? This is not straightforward, especially considering that the objective function in Equation \eqref{objective_J} involves an expected value. First we notice that:
+\begin{equation}
+    J(\btheta)=\VA_\pit\left[\sum_{h=0}^{\infty}\gamma^hr_h\right]=\VA_{s_0\sim \mu}[V^\pit(s_0)],
+\end{equation}
+or just $V^\pit(s_0)$ if the starting state is always the same. We write $V^\pit(s_0)=V(s_0,\btheta)$ to emphasize that it depends on the weights. If $V(s_0,\btheta)$ is not differentiable, we can approximate the gradient by the \textbf{finite differences} method: its derivative with respect to the $k$-th weight can be approximated as
+\begin{equation}
+    \frac{\partial V(s_0,\btheta)}{\partial \theta_k}\approx
+    \frac{V(s_0,\btheta+\epsilon\mathbf u_k)-V(s_0,\btheta)}{\epsilon},
+\end{equation}
+where $\epsilon$ is a small positive value and $\mathbf u_k$ is the $k$-th vector of the canonical basis of $\R^n$, with $n$ the number of weights ($\btheta\in\R^n$). Hence $n+1$ evaluations are needed to approximate the gradient. This method is subject to noise, which can be reduced by averaging over many samples. The \textit{central difference} approximates the derivative differently:
+\begin{equation}
+    \frac{\partial V(s_0,\btheta)}{\partial \theta_k}\approx
+    \frac{V(s_0,\btheta+\epsilon\mathbf u_k)-V(s_0,\btheta-\epsilon\mathbf u_k)}{2\epsilon};
+\end{equation}
+this way of approximating the gradient is often more precise (at the cost of $2n$ evaluations).
+
+\subsection{Gradient Computation}
+If $V(s_0,\btheta)$ is differentiable with respect to $\btheta$, we can compute the gradient analytically. In order to define $V$, we need to define the parametrized policy. Three common choices are:
+\begin{itemize}
+    \item For a \textit{discrete action set} $A\subseteq\N$, given a feature vector $\boldsymbol{\phi}(s,a)$ we can consider a \textbf{softmax linear policy}:
+    \begin{equation}
+        \pit(a\mid s)=\frac{\exp\left( \btheta^\top \boldsymbol{\phi}(s,a)\right)}{\sum_{a'\in A}\exp\left( \btheta^\top \boldsymbol{\phi}(s,a')\right)}.
+    \end{equation}
+    \item For a \textit{discrete action set} $A\subseteq\N$, we can consider a \textbf{nonlinear softmax policy}:
+    \begin{equation}
+        \pit(a\mid s)=\frac{\exp\left( f_\btheta(s,a)\right)}{\sum_{a'\in A}\exp\left( f_\btheta(s,a')\right)}
+    \end{equation}
+    with $f_\btheta(s,a)$ being a general nonlinear function (e.g., a neural network).
+    \item For a \textit{continuous action set} $A\subseteq\R$, we can consider a \textbf{Gaussian policy}:
+    \begin{equation}
+        \pit(a\mid s)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\left(
+            -\frac{(a-f_\btheta(s))^2}{2\sigma^2}
+        \right).
+    \end{equation}
+    If an action is a vector $\mathbf a\in\R^d$ (for example, actuator torques on a robot's joints):
+    \begin{equation}
+        \pit(\mathbf a\mid s)=\frac{1}{(2\pi\sigma^2)^{d/2}}\exp\left(
+            -\frac{\|\mathbf a-f_\btheta(s)\|^2}{2\sigma^2}
+        \right),
+    \end{equation}
+    with $f_\btheta(s)$ being a general nonlinear function (e.g., a neural network). The $\pi$ inside the definition is the constant, not the policy.
+\end{itemize}
+Now we take into account the \textbf{likelihood ratio}. Let $\tau$ be a trajectory:
+\begin{equation}
+    \tau=\{s_0,a_0,s_1,a_1,\dots\};
+\end{equation}
+its probability distribution depends on $\btheta$:
+\begin{equation}
+    \rho_\btheta(\tau)=
+    \mu(s_0)\pit(a_0\mid s_0)p(s_1\mid s_0,a_0)\pit(a_1\mid s_1)
+    p(s_2\mid s_1,a_1)\cdots
+\end{equation}
+so the objective function can be rewritten as:
+\begin{equation}\label{objective_2}
+    J(\btheta)=\VA_{\tau\sim\rho_\btheta}\underbrace{\left[\sum_{h=0}^{\infty}\gamma^hr_h\right]}_{R(\tau)}=\sum_{\tau}R(\tau)\rho_\btheta(\tau),
+\end{equation}
+where the sum is taken over the set of all possible trajectories (it becomes an integral for continuous spaces). We have to compute the gradient of Equation \eqref{objective_2}:
+\begin{align}
+    \nabla_\btheta J(\btheta)&=\nabla_\btheta\sum_\tau
+    R(\tau)\rho_\btheta(\tau)\\
+    &=\sum_\tau
+    R(\tau)\nabla_\btheta\rho_\btheta(\tau)\\
+    &=\sum_\tau
+    R(\tau)\nabla_\btheta\rho_\btheta(\tau)\frac{\rho_\btheta(\tau)}{\rho_\btheta(\tau)}\\
+    &=\sum_\tau
+    R(\tau)\rho_\btheta(\tau)\underbrace{\frac{\nabla_\btheta\rho_\btheta(\tau)}{\rho_\btheta(\tau)}}_{\nabla_\btheta\log\rho_\btheta(\tau)}\\
+    &=\sum_\tau
+    R(\tau)\rho_\btheta(\tau)\nabla_\btheta\log\rho_\btheta(\tau).
+\end{align}
+We can estimate this quantity empirically, using $m$ sampled trajectories:
+\begin{align}
+    \tau^{(1)}&=\{s^{(1)}_0,a^{(1)}_0,s^{(1)}_1,a^{(1)}_1,\dots\}\\
+    \tau^{(2)}&=\{s^{(2)}_0,a^{(2)}_0,s^{(2)}_1,a^{(2)}_1,\dots\}\\
+    &\ \,\vdots\\
+    \tau^{(m)}&=\{s^{(m)}_0,a^{(m)}_0,s^{(m)}_1,a^{(m)}_1,\dots\}.
+\end{align}
+The estimate of the gradient is:
+\begin{equation}
+    \hat{\mathbf g}=\frac{1}{m}\sum_{i=1}^{m}R(\tau^{(i)})\nabla_\btheta\log\rho_\btheta(\tau^{(i)}).
+\end{equation}
+Recall that
+\begin{equation}
+    \rho_\btheta(\tau^{(i)})=
+    \mu(s^{(i)}_0)\pit(a^{(i)}_0\mid s^{(i)}_0)p(s^{(i)}_1\mid s^{(i)}_0,a^{(i)}_0)\pit(a^{(i)}_1\mid s^{(i)}_1)p(s^{(i)}_2\mid s^{(i)}_1,a^{(i)}_1)\cdots
+\end{equation}
+Let's see how we can compute the gradient of its logarithm (assuming that the trajectories have horizon $T$):
+\begin{equation}
+    \nabla_\btheta\log\rho_\btheta(\tau^{(i)})=
+    \nabla_\btheta\log\left[
+        \mu(s_0)\prod_{t=0}^{T-1}\pit(a_t\mid s_t)\underbrace{p(s_{t+1}\mid s_t,a_t)}_{\text{dynamics model}}
+    \right].
+\end{equation}
+We can bring the logarithm inside, and the product becomes a sum:
+\begin{equation}
+    =
+    \nabla_\btheta\left[
+        \log\mu(s_0)+\sum_{t=0}^{T-1}\left(\log\pit(a_t\mid s_t)+\log{p(s_{t+1}\mid s_t,a_t)}\right)
+    \right].
+\end{equation}
+The terms $\mu(s_0)$ and $p(s_{t+1}\mid s_t,a_t)$ do not depend on $\btheta$, hence:
+\begin{equation}
+    \nabla_\btheta\log\rho_\btheta(\tau^{(i)})=\sum_{t=0}^{T-1}\nabla_\btheta\log\pit(a_t\mid s_t).
+\end{equation}
+The term $\nabla_\btheta\log\pit(a_t\mid s_t)$ is called the \textbf{score function}. We can now rewrite the gradient estimate:
+\begin{equation}
+    \nabla_\btheta J(\btheta)\approx \hat{\mathbf g} =
+    \frac{1}{m}\sum_{i=1}^{m}R(\tau^{(i)})\sum_{t=0}^{T-1}\nabla_\btheta\log\pit(a^{(i)}_t\mid s^{(i)}_t).
+\end{equation}
+$R(\tau^{(i)})$ is the discounted cumulative reward of that trajectory; it measures how good the trajectory is and acts as a step size along the direction of the gradient. This approach is generalized by the \textit{Policy Gradient Theorem}, which replaces the random return with the true action-value function under the current policy.
+\begin{boxtheorem}{Policy Gradient}{PG_teo}
+    The gradient of the objective function $J(\btheta)$ is:
+    \begin{align}
+    \nabla_\btheta J(\btheta) &= \sum_{h=0}^{\infty} \gamma^h \VA_{s,a \sim \mathbb{P}_h^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot Q^{\pit}(s,a) \right] \label{PG_theorem}\\
+    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot Q^{\pit}(s,a) \right].
+    \end{align}
+    We are slowly adjusting the policy in order to increase the probability of choosing actions with a large state-action value $Q(s,a)$.
+\end{boxtheorem}
+\section{The REINFORCE Algorithm}
+How do we compute $Q^\pit(s,a)$ in Equation \eqref{PG_theorem}? This is a familiar problem: \textit{policy evaluation}. We can sample the return (previously denoted $G$, introduced in Equation \eqref{eq:MC_return}) as done in the Monte-Carlo method; this is an unbiased estimate of the action-value function. This idea is used in Algorithm \ref{alg:REINFORCE}, named \textbf{REINFORCE}, which is the first direct policy optimization method that we see.
+\begin{algorithm}[H]
+\caption{REINFORCE (Monte-Carlo Policy Gradient)}\label{alg:REINFORCE}
+\begin{algorithmic}[1]
+    \State Initialize policy parameters $\btheta$ arbitrarily
+    \For{each episode $\{s_1, a_1, r_2, \dots, s_{T-1}, a_{T-1}, r_T\} \sim \pit$}
+        \For{$t = 1$ to $T-1$}
+            \State $\btheta \leftarrow \btheta + \eta\, \gamma^t\, G_t \nabla_\btheta \log \pit(a_t \mid s_t)$
+        \EndFor
+    \EndFor
+    \State \Return $\btheta$
+\end{algorithmic}
+\end{algorithm}
+\subsection{Baseline in the Gradient}
+As we discussed in Chapter \ref{chap:API}, the Monte-Carlo return $G$ suffers from high variance. To reduce it, we introduce a \textit{baseline} $\blueText{b(s)}$, that is, a function of the state $s$ alone (it must not depend on the action). The baseline reduces variance in policy gradient methods by providing a reference point against which the sampled returns are compared, while leaving the gradient unbiased. The gradient becomes:
+\begin{equation}
+    \nabla_\btheta J(\btheta)
+    = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-\blueText{b(s)}) \right],
+\end{equation}
+that is,
+\begin{equation}
+    \nabla_\btheta J(\btheta)
+    = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s)\, Q^{\pit}(s,a)-\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)} \right].
+\end{equation}
+Does the term $\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)}$ introduce a bias? For the baseline not to alter the expected value of the gradient, by linearity of expectation it suffices to show that $\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]$ equals zero. Recalling that $d_\mu^{\pit}(s,a) = d_\mu^{\pit}(s)\,\pit(a \mid s)$, we expand the expectation over states and actions:
+\begin{align}
+    &\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]\\
+    =&\sum_{s \in S} d_\mu^{\pit}(s) \sum_{a \in A} \pit(a\mid s)\,\nabla_\btheta \ln \pit(a \mid s)\, b(s)\\
+    =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s) \sum_{a \in A} \pit(a\mid s)\,\frac{\nabla_\btheta\pit(a\mid s)}{\pit(a\mid s)}\\
+    =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s) \sum_{a \in A} \nabla_\btheta\pit(a\mid s)\\
+    =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s)\, \nabla_\btheta \underbrace{\sum_{a \in A} \pit(a\mid s)}_{=\,1}\\
+    =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s)\, \nabla_\btheta (1) = \mathbf{0}.
+\end{align}
+Since $\sum_{a \in A} \pit(a \mid s) = 1$ for every state $s$, the gradient of this sum with respect to $\btheta$ vanishes, and therefore the expected value of the baseline term is zero. Note that the assumption that $b(s)$ depends only on $s$ is crucial: if the baseline also depended on the action $a$, it could not be factored out of the inner summation over $A$, the term would in general not vanish, and a bias would be introduced in the gradient estimate.
+
+A common choice for the baseline is the value function, $b(s)=V^\pit(s)$; hence, we can rewrite the gradient as:
+\begin{align}
+    \nabla_\btheta J(\btheta)
+    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-V^\pit(s)) \right]\\
+    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot A^\pit(s,a) \right].
+\end{align}
+$Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b(s)$.
+\begin{algorithm}[H]
+\caption{REINFORCE with Baseline}\label{alg:REINFORCE_baseline}
+\begin{algorithmic}[1]
+    \State Initialize policy parameters $\btheta$, baseline $b$
+    \For{$\text{iteration} = 1, 2, \dots$}
+        \State Collect a set of trajectories $\{\tau^i\}$ by executing the current policy $\pit$
+        \State At each timestep $t$ in each trajectory $\tau^i$, compute:
+        \begin{align*}
+            &\text{Return } G_t^i = \sum_{t'=t}^{T-1} \gamma^{t'-t} r_{t'+1}^i, \text{ and} \\
+            &\text{Advantage estimate } \hat{A}_t^i = G_t^i - b(s_t^i).
+        \end{align*}
+        \State Re-fit the baseline by minimizing $\displaystyle \sum_i \sum_t \big\| b(s_t^i) - G_t^i \big\|^2$
+        \State Update the policy using a policy gradient estimate $\hat{\mathbf{g}}$, which is a sum of terms $\nabla_\btheta \ln \pit(a_t^i \mid s_t^i)\, \hat{A}_t^i$ \quad\greenText{(plug $\hat{\mathbf{g}}$ into SGD or Adam)}
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\section{The Actor-Critic Algorithm}
+The REINFORCE algorithm still has high variance, since it derives from the Monte-Carlo method. Instead of waiting for the end of an episode to obtain the sample $G$, in the policy gradient theorem \ref{def:PG_teo} we replace the true state-action value $Q^\pit(s,a)$ with a parametrized estimate $Q_\w(s,a)$, defined by a second set of parameters $\w$:
+\begin{equation}
+    Q^\pit(s,a)\approx Q_\w(s,a).
+\end{equation}
+This architecture is called \textbf{Actor-Critic}:
+\begin{itemize}
+    \item Actor ($\pit$): the actual policy, which decides which actions to take and updates its parameters $\btheta$ following the direction suggested by the critic.
+    \item Critic ($Q_\w$): the evaluator, which estimates how good the action just performed by the Actor is.
+\end{itemize}
+The main difference from REINFORCE is \textit{bootstrapping}:
+\begin{itemize}
+    \item In REINFORCE with Baseline, the baseline $b(s)$ was trained via Monte-Carlo, minimizing the distance to the full sampled return $G_t$ (i.e., $\Vert{}b(s_t) - G_t\Vert{}^2$).
+    \item Here, however, the critic is trained via bootstrapping (e.g., Temporal Difference methods like $\text{TD}(0)$ or SARSA): it updates its estimate using the immediate reward $r$ plus the discounted estimate of the next step, $\gamma Q_\w(s', a')$, without having to wait for the end of the episode.
+\end{itemize}
+The gradient and the update rule are:
+\begin{align}
+    &\nabla_\btheta J(\btheta) \approx \mathbb{E}_{\pit} \left[ \nabla_\btheta \ln \pit(a\mid s) \, Q_\w(s,a) \right]\\
+    &\btheta\leftarrow\btheta+\eta \nabla_\btheta \ln \pit(a\mid s) \, Q_\w(s,a).
+\end{align}
+$Q_\w$ is learned via bootstrapping; Temporal Difference methods with different time scales (e.g., $n$-step returns) are possible, and we can also use $\text{TD}(\lambda)$ with the forward or backward view.\bigskip
+
+Algorithm \ref{alg:QAC} describes the Actor-Critic method under the assumption that $Q_\w$ is a linear function of the features: $Q_\w(s,a)=\w^\top\boldsymbol{\phi}(s,a)$ (with a feature vector $\boldsymbol{\phi}(s,a)$).
+\begin{algorithm}[H]
+\caption{Q Actor-Critic (QAC)}\label{alg:QAC}
+\begin{algorithmic}[1]
+    \State Initialize $s, \btheta$ (and critic weights $\mathbf{w}$)
+    \State Sample $a \sim \pit(\cdot \mid s)$
+    \For{each step}
+        \State Sample reward $r \sim R(\cdot\mid s,a)$; sample transition $s' \sim p(\cdot\mid s,a)$
+        \State Sample action $a' \sim \pit(\cdot \mid s')$
+        \State $\delta \leftarrow r + \gamma Q_{\mathbf{w}}(s', a') - Q_{\mathbf{w}}(s, a)$
+        \State $\btheta \leftarrow \btheta + \eta \nabla_\btheta \ln \pit(a \mid s)\, Q_{\mathbf{w}}(s, a)$
+        \State $\mathbf{w} \leftarrow \mathbf{w} + \beta \delta \boldsymbol{\phi}(s, a)$
+        \State $a \leftarrow a'$, $s \leftarrow s'$
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+Although both methods can rely on a learned state-value function $V_{\mathbf{w}}(s)$ to reduce variance, they differ fundamentally in how this estimate is used:
+\begin{itemize}
+    \item \textbf{REINFORCE with Baseline:} The state-value function estimates only the value of the starting state $s_t$ of each transition. Because this estimate is computed prior to taking the action $a_t$, it merely serves as a baseline for the subsequent Monte-Carlo return $G_t$ and cannot be used to assess the quality of the action itself.
+    \item \textbf{Actor-Critic:} The critic evaluates the action directly via bootstrapping rather than waiting for the full episode return. When using an action-value critic $Q_{\mathbf{w}}(s,a)$, the action is assessed directly through the bootstrapped target $r + \gamma Q_{\mathbf{w}}(s', a')$ (analogously, in a state-value formulation, applying $V_{\mathbf{w}}$ to the successor state $s'$ yields the one-step return $r + \gamma V_{\mathbf{w}}(s')$, which directly evaluates the action just taken).
+\end{itemize}
+\subsection{Advantage and TD Actor-Critic}
+We have seen how subtracting the baseline $b(s)=V^\pit(s)$ in the REINFORCE algorithm reduces the variance, which leads to the definition of the advantage function $A^\pit(s,a)$.
+In principle, to compute $A^\pit(s,a)$ you would need two separate approximators: one for $Q^\pit(s,a)$ and one for $V^\pit(s)$. However, we can avoid estimating $Q(s,a)$ by exploiting the Temporal Difference (TD) error $\delta^{\pit}$, calculated using only the state-value function $V^{\pit}$:
+\begin{equation}
+    \delta^\pit=r+\gamma V^\pit(s')-V^\pit(s).
+\end{equation}
+$\delta^\pit$ is an estimate of $A^\pit$: taking the expected value of the TD error conditional on the state $s$ and the action $a$ just performed, we obtain:
+\begin{align}
+     \mathbb{E}_{\pit} \left[ \delta^{\pit} \mid s, a \right] &= \mathbb{E}_{\pit} \left[ r + \gamma V^{\pit}(s') \mid s, a \right] - V^{\pit}(s) \\ &= Q^{\pit}(s,a) - V^{\pit}(s) \\ &= A^{\pit}(s,a).
+\end{align}
+This is because, by the Bellman equation, the expected value of the immediate reward plus the discounted value of the next state ($\mathbb{E}[r + \gamma V^{\pit}(s') \mid s, a]$) is exactly equal to $Q^{\pit}(s,a)$. If we had access to the true value function $V^{\pit}$, the TD error $\delta^{\pit}$ would be an unbiased estimator of the advantage. In practice, we replace $V^{\pit}$ with a parametric critic $V_{\mathbf{w}}(s)$ and use the TD error $\delta = r + \gamma V_{\mathbf{w}}(s') - V_{\mathbf{w}}(s)$ directly in place of $Q_{\mathbf{w}}(s,a)$ in the actor update:
+\begin{align}
+    &\btheta\leftarrow\btheta+
+    \eta\nabla_\btheta\ln\pit(a\mid s)\,\blueText{\delta}\implies\\
+    &\btheta\leftarrow\btheta+
+    \eta\nabla_\btheta\ln\pit(a\mid s)\underbrace{\blueText{(r+\gamma V^\pit(s')-V^\pit(s))}}_{V^\pit\text{ approximated with }V_\w}\implies\\
+    &\btheta\leftarrow\btheta+
+    \eta\nabla_\btheta\ln\pit(a\mid s)\,(r+\gamma V_\w(s')-V_\w(s)).
+\end{align}
+One can also include the \textit{eligibility traces} introduced in Definition \ref{def:ET} (here defined over the actor parameters); in this way the update of the actor parameters is computed using:
+\begin{align}
+    &\delta_t = r_{t+1}+\gamma V_\w(s_{t+1})-V_\w(s_t)\\
+    &\btheta\leftarrow\btheta+\eta\,\delta_t E_t
+\end{align}
+with the eligibility trace updated as:
+\begin{equation}
+    E_{t}=\gamma\lambda E_{t-1}+\nabla_\btheta\ln\pit(a_t\mid s_t), \qquad E_{-1}=\mathbf{0}.
+\end{equation}
+We summarize all the policy gradient methods seen:
+\begin{align}
+    &\textbf{REINFORCE:} & \nabla_\btheta J(\btheta) &= \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, G_t \right] \\
+    &\textbf{Q Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, Q_\w(s_t, a_t) \right] \\
+    &\textbf{Advantage Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, A_\w(s_t, a_t) \right] \\
+    &\textbf{Temporal Difference Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, \delta_t \right] \\
+    &\textbf{$\text{TD}(\lambda)$ Actor-Critic:} &\nabla_\btheta J(\btheta) &\approx  \VA_{\pit} \left[ \delta_t \, E_t \right]
+\end{align}
+\section{The Natural Policy Gradient}
+\subsection{Trust Region}
+We recall the general policy iteration algorithm:
+\begin{enumerate}
+    \item start with a random policy $\pi_0$,
+    \item for $t=0,1,\dots, T$:
+    \begin{enumerate}
+        \item do policy evaluation and compute $Q^{\pi_t}$ for all $s,a$,
+        \item do policy improvement: $\pi_{t+1}(s)=\arg\max_a A^{\pi_t}(s,a)$.
+    \end{enumerate}
+\end{enumerate}
+Notice how we used the advantage function instead of the Q-function; this can be done since $A^{\pi_t}(s,a)=Q^{\pi_t}(s,a)-V^{\pi_t}(s)$ and $V^{\pi_t}(s)$ does not depend on $a$:
+\begin{equation}
+    \arg\max_a Q^{\pi_t}(s,a)=\arg\max_a A^{\pi_t}(s,a).
+\end{equation}
+Furthermore, we can do approximate policy iteration by defining a \textbf{parametrized advantage function} $\hat A_{\w_t}\approx A^{\pi_t}$ (with weights $\w_t$) that learns the true advantage function through regression. $\hat A_{\w_t}$ defines an approximate greedy policy $\hat\pi$:
+$$
+\hat\pi(s)=\arg\max_a \hat A_{\w_t}(s,a).
+$$
+At time step $t$, we have the current policy $\pi_t$, and we would like to find the next policy $\pi_{t+1}$ that maximizes the expected value of the advantage function:
+\begin{equation}
+    \pi_{t+1}=\arg\max_{\pi\in\Pi}\VA_{s\sim d_\mu^{\pi_t}}\left[
+        A^{\pi_t}(s,\pi(s))
+    \right].
+\end{equation}
+It represents the maximum average gain (in terms of advantage compared to the old policy $\pi_t$) that could be obtained by choosing the best possible policy $\pi \in \Pi$, weighting the states according to how often $\pi_t$ visits them ($s \sim d_\mu^{\pi_t}$). Our parametrized advantage function $\hat A_{\w_t}$ yields the next policy $\pi_{t+1}=\hat \pi$, so we are assuming that:
+\begin{equation}\label{hat_p_approx}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        A^{\pi_t}(s,\hat\pi(s))
+    \right]
+    \approx\max_{\pi\in\Pi}\VA_{s\sim d_\mu^{\pi_t}}\left[
+        A^{\pi_t}(s,\pi(s))
+    \right].
+\end{equation}
+There is a \textbf{problem}: when we update the policy from $\pi_t$ to $\pi_{t+1}$ aggressively (e.g., by taking the maximum over a noisy estimate $\hat{A}_{\w_t}$), the new policy $\pi_{t+1}$ can change behavior dramatically.
+By changing the policy, the state visit distribution also changes ($d_\mu^{\pi_{t+1}}$ becomes very different from $d_\mu^{\pi_t}$): the agent ends up in areas of the state space where the estimate of the advantage $\hat{A}_{\w_t}$ was imprecise, causing oscillations and instability during training and making the approximation of Equation \eqref{hat_p_approx} no longer valid.\bigskip
+
+One solution to this problem is to update the next policy by considering a convex combination of the old policy $\pi_{t}$ and the greedy estimate $\hat\pi$ given by $\hat A_{\w_t}$ (the deterministic policy $\hat\pi$ being viewed as a one-hot distribution over actions):
+\begin{equation}\label{convex_comb_update}
+    \pi_{t+1}(\cdot\mid s)=(1-\alpha)\,\pi_t(\cdot\mid s)+\alpha\,\hat\pi(\cdot \mid s), \qquad \forall s,
+\end{equation}
+with $\alpha\in (0,1)$. This approach is also problematic: unlike updating the parameters $\btheta \leftarrow \btheta + \Delta\btheta$ (where the network weights are overwritten), here the update takes place in the space of probability distributions (i.e., on the policy outputs), not in the parameter space. By unrolling the recursion over time, at step $T$ the policy $\pi_T$ becomes a convex mixture of the initial policy $\pi_0$ and all the greedy policies computed since the beginning of training.\bigskip
+
+If we were using large neural networks, we would have to keep all the past networks in memory and run a forward pass through all of them at every single step. After thousands of iterations, the memory and computational cost would explode.
+\subsection{KL-Divergence}
+We will proceed with a different approach, without the convex combination update of Equation \eqref{convex_comb_update}. First we need a definition.
+\begin{boxdefinition}{KL-Divergence}{}
+    Let $P,Q$ be two discrete distributions on the same set $X$, with $Q(x)>0$ whenever $P(x)>0$. The KL-divergence is defined as:
+    \begin{equation}
+        \mathrm{KL}(P\,\Vert\, Q)=\VA_{x\sim P}\left[\ln\frac{P(x)}{Q(x)}\right]=\sum_{x\in X}P(x)\ln\frac{P(x)}{Q(x)}.
+    \end{equation}
+    It measures how much a probability distribution $Q$ deviates from a reference distribution $P$. It is always nonnegative, and $\mathrm{KL}(P\,\Vert\, Q)=0$ if and only if $P=Q$.
+\end{boxdefinition}
+Since we want to update the policy from $\pi_t$ to $\pi_{t+1}$ without changing the distribution too much, we can impose that the difference between such distributions, measured as the KL-divergence, is at most a small value $\delta$. Let us recap the concept and formalize the problem:
+\begin{itemize}
+    \item A given policy $\pi$ induces a distribution over the trajectories:
+    \begin{align}
+        &\tau=\{s_0,a_0,s_1,a_1,\dots\}\\
+        &\rho_\pi(\tau)=\mu(s_0)\,\pi(a_0\mid s_0)\,p(s_1\mid s_0,a_0)\,\pi(a_1\mid s_1)\cdots
+    \end{align}
+    \item At a given time step $t$, we have our policy $\pi_t=\pi_{\btheta_t}$, which is parametrized by the current set of weights $\btheta_t$.
+    \item From $\pi_t$ we can compute an estimate of $A^{\pi_t}$ (\textbf{policy evaluation}).
+    \item We want to perform the \textbf{policy improvement} step by using $A^{\pi_t}$; in particular, we want to find the next set of weights $\btheta_{t+1}$ according to the following optimization problem:
+    \begin{equation}\label{unc_prob}
+        \btheta_{t+1}=\arg\max_{\blueText{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right].
+    \end{equation}
+    A new policy $\pi_{t+1}=\pi_{\btheta_{t+1}}$ would induce a distribution over the trajectories
+    \begin{equation}
+        \rho_{\pi_{t+1}}(\tau)=\rho_{\pi_{\btheta_{t+1}}}(\tau)=\mu(s_0)\,\pi_{\btheta_{t+1}}(a_0\mid s_0)\,p(s_1\mid s_0,a_0)\,\pi_{\btheta_{t+1}}(a_1\mid s_1)\cdots
+    \end{equation}
+    and we want this distribution to be \textbf{close} to the distribution of the previous policy:
+    \begin{equation}
+        \rho_{\pi_{t+1}}(\tau)\simeq\rho_{\pi_{t}}(\tau).
+    \end{equation}
+    In order to impose such a condition, instead of solving the unconstrained optimization problem of Equation \eqref{unc_prob}, we add a constraint on the KL-divergence of the two distributions:
+    \begin{equation}
+        \begin{cases}
+        \btheta_{t+1}=\arg\max_{\blueText{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right]\\ 
+        \text{ s.t. }\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_{t+1}})\le \delta
+    \end{cases}
+    \end{equation}
+    for a small $\delta\in\R^+$.
+\end{itemize}
+\begin{boxnotation}{}{}
+    A policy defined by a set of weights $\btheta$ is denoted $\pit$.
+    The current set of weights is denoted $\btheta_t$; the current policy is hence denoted $\pi_{\btheta_t}$, abbreviated $\pi_t$. Usually, $\pit$ denotes a ``variable'' policy (i.e., a policy whose weights are not yet fixed).
+\end{boxnotation}
+The set of weights $\btheta$ (defining a policy $\pit$) that satisfy $\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})\le \delta$ is called the \textbf{trust region}. We denote by $\ell(\btheta):=\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})$ the KL divergence viewed as a function of the weights, so that the trust region is $\{\btheta:\ell(\btheta)\le \delta\}$.
+\begin{boxdefinition}{Trust-Region Solution}{}
+    \begin{equation}\label{opt_TRegion}
+        \begin{cases}
+        \displaystyle\btheta_{t+1}=\operatorname*{arg\,max}_{\blueText{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right]\\ 
+        \text{ s.t. }\ell(\blueText{\btheta})\le \delta
+    \end{cases}.
+    \end{equation}
+\end{boxdefinition}
+\noindent We want the next weights $\btheta_{t+1}$ (defining $\pi_{t+1}$) to lie in this set. Let us analyze it in detail:
+\begin{align}
+    \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})=
+    \VA_{\tau\sim\rho_{\pi_{t}}}\left[
+        \ln\frac{\rho_{\pi_t}(\tau)}{\rho_{\pit}(\tau)}
+    \right]=
+    \VA_{\tau\sim\rho_{\pi_{t}}}\left[
+        \sum_{h=0}^{H-1}\ln\frac{\pi_t(a_h\mid s_h)}{\pit(a_h\mid s_h)}
+    \right],
+\end{align}
+where we assume a finite horizon $H$ for the trajectories (the initial-state and transition probabilities cancel in the ratio). In the infinite-horizon discounted setting, step $h$ is reached with probability $\gamma^h$, so we rewrite:
+\begin{equation}
+     \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})=\frac{1}{1-\gamma}
+     \VA_{s,a\sim d_\mu^{\pi_t}}\left[
+        \ln\frac{\pi_t(a\mid s)}{\pit(a\mid s)}
+     \right].
+\end{equation}
+How can we solve the optimization problem over the trust region? The trajectory distribution is unknown, as is the transition function. We therefore \textbf{linearize the problem} in Equation~\eqref{opt_TRegion} around $\btheta_t$. For the objective, we consider the first-order Taylor expansion (here and below, $\nabla_\btheta\ln\pi_t$ denotes the gradient of $\ln\pi_\btheta$ evaluated at $\btheta=\btheta_t$):
+\begin{align}
+    &\VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{\btheta}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]
+        \right]\\
+    &\approx\underbrace{\sapText{\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            A^{\pi_t}(s,a)
+        \right]
+    \right]}}_{\text{advantage against itself: }\mathbf 0}+
+    \overbrace{\underbrace{(\btheta-\btheta_t)^\top}_{\Delta\btheta^\top}\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
+        \right]
+    \right]}^{\text{inner product}}\\
+    &=(\btheta-\btheta_t)^\top\underbrace{\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
+        \right]
+    \right]}_{\text{policy gradient: }(1-\gamma)\nabla_{\btheta}J(\btheta_t)}=(1-\gamma)\nabla_{\btheta}J(\btheta_t)^\top(\btheta-\btheta_t),
+\end{align}
+where the last equality follows from the policy gradient theorem. The \sapText{ advantage against itself } is zero, since $\VA_{a\sim\pi_t(\cdot\mid s)}[A^{\pi_t}(s,a)]=0$ for every state $s$. We thus obtain a linear objective function. Now, for the constraint, we perform a second-order Taylor expansion in order to obtain a quadratic constraint:
+\begin{align}
+    &\ell(\btheta)=\frac{1}{1-\gamma}
+     \VA_{s,a\sim d_\mu^{\pi_t}}\left[
+        \ln\frac{\pi_t(a\mid s)}{\pit(a\mid s)}
+     \right]\\[1.5ex]
+    &\ell(\btheta)\approx
+    \ell(\btheta_t)+\nabla_\btheta\ell(\btheta_t)^\top(\btheta-\btheta_t)+
+    \frac{1}{2}(\btheta-\btheta_t)^\top
+    \nabla^2_\btheta\ell(\btheta_t)
+    (\btheta-\btheta_t).
+\end{align}
+The term $\ell(\btheta_t)$ is zero:
+\begin{equation}
+    \ell(\btheta_t)= \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_t})=0.
+\end{equation}
+For the gradient of $\ell$, we use the fact that $\ln\frac{x}{y}=\ln x-\ln y$ (only the term $-\ln\pit$ depends on $\btheta$):
+\begin{equation}
+    \nabla_\btheta\ell(\btheta_t)=\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)(-\nabla_\btheta\ln\pi_t(a\mid s))
+    \right],
+\end{equation}
+where we have separated the expectation over $s$ from the expectation over $a$ (written as a sum). Recall that $\pi_t=\pi_{\btheta_t}$; with a slight abuse of notation, $\nabla_\btheta\ln\pi_t$ denotes the gradient of $\ln\pi_\btheta$, which depends on $\btheta$, evaluated at $\btheta=\btheta_t$:
+\begin{align}
+    \nabla_\btheta\ell(\btheta_t)&=\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)(-\underbrace{\nabla_\btheta\ln\pi_t(a\mid s)}_{\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}})
+    \right]\\
+    &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\pi_t(a\mid s)\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}
+    \right]\\
+    &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \sum_{a}\nabla_\btheta\pi_t(a\mid s)
+    \right]\\
+     &=-\frac{1}{1-\gamma}
+    \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \nabla_\btheta\underbrace{\sum_{a}\pi_t(a\mid s)}_{1}
+    \right]=-\frac{1}{1-\gamma}\VA_{s\sim d_\mu^{\pi_t}}\left[\nabla_\btheta 1\right] = \mathbf 0.
+\end{align}
+Hence, we rewrite the second-order expansion of $\ell$ as:
+\begin{equation}
+    \ell(\btheta)\approx
+    \frac{1}{2}(\btheta-\btheta_t)^\top
+    \nabla^2_\btheta\ell(\btheta_t)
+    (\btheta-\btheta_t).
+\end{equation}
+We now compute the Hessian $\nabla^2_\btheta\ell(\btheta_t)$ explicitly:
+\begin{equation}\label{hessian_ell}
+    (1-\gamma) \nabla^2_\btheta\ell(\btheta_t)=
+    \VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a\pi_t(a\mid s)(-\nabla^2_\btheta\ln\pi_t(a\mid s))\right].
+\end{equation}
+The matrix $\nabla^2_\btheta\ln\pi_t(a\mid s)$ is the Jacobian of $\nabla_\btheta\ln\pi_t(a\mid s)=\frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}$:
+\begin{equation}
+    \nabla^2_\btheta\ln\pi_t(a\mid s)=\nabla_\btheta\left(
+        \nabla_\btheta\ln\pi_t(a\mid s)
+    \right)=\nabla_\btheta\left(
+       \frac{\nabla_\btheta\pi_t(a\mid s)}{\pi_t(a\mid s)}
+    \right).
+\end{equation}
+To compute it, we use the quotient rule:
+\begin{equation}
+    \nabla_\btheta \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right) = \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s)\,\big(\nabla_\btheta \pi_t(a \mid s)\big)^\top}{\pi_t(a \mid s)^2}.
+\end{equation}
+So Equation~\eqref{hessian_ell} becomes:
+\begin{equation}
+    (1-\gamma) \nabla^2_\btheta\ell(\btheta_t)=
+    -\VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a\pi_t(a\mid s)
+    \left(
+        \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s)\,\big(\nabla_\btheta \pi_t(a \mid s)\big)^\top}{\pi_t(a \mid s)^2}
+    \right)
+    \right].
+\end{equation}
+Distributing the factor $\pi_t(a\mid s)$ inside the sum, we get:
+\begin{align}
+    (1-\gamma) \nabla^2_\btheta \ell(\btheta_t) &=
+    -\VA_{s\sim d_\mu^{\pi_t}}\left[\sum_a \pi_t(a\mid s)
+    \left(
+        \frac{\nabla_\btheta^2 \pi_t(a \mid s)}{\pi_t(a \mid s)} - \frac{\nabla_\btheta \pi_t(a \mid s)\,\big(\nabla_\btheta \pi_t(a \mid s)\big)^\top}{\pi_t(a \mid s)^2}
+    \right)
+    \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \sum_a \nabla_\btheta^2 \pi_t(a \mid s) - \sum_a \pi_t(a \mid s) \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right) \left( \frac{\nabla_\btheta \pi_t(a \mid s)}{\pi_t(a \mid s)} \right)^\top \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \nabla_\btheta^2 \underbrace{\sum_a \pi_t(a \mid s)}_{=\,1} - \sum_a \pi_t(a \mid s) \, \nabla_\btheta \ln \pi_t(a \mid s) \, \big(\nabla_\btheta \ln \pi_t(a \mid s)\big)^\top \right] \\
+    &= -\VA_{s\sim d_\mu^{\pi_t}}\left[ \mathbf{0} - \VA_{a \sim \pi_t(\cdot \mid s)} \left[ \nabla_\btheta \ln \pi_t(a \mid s) \, \big(\nabla_\btheta \ln \pi_t(a \mid s)\big)^\top \right] \right] \\
+    &= \VA_{s\sim d_\mu^{\pi_t}, \, a \sim \pi_t(\cdot \mid s)} \left[ \nabla_\btheta \ln \pi_t(a \mid s) \, \big(\nabla_\btheta \ln \pi_t(a \mid s)\big)^\top \right] = F_{\btheta_t}.
+\end{align}
+The matrix $ F_{\btheta_t}\in \R^{\dim\btheta\times\dim\btheta}$ is symmetric and \textit{always positive semidefinite}; it is positive definite whenever the parametrization is non-degenerate (i.e., the score vectors $\nabla_\btheta\ln\pi_t(a\mid s)$ span $\R^{\dim\btheta}$). It is called the \textbf{Fisher information matrix}. Therefore,
+\begin{equation}
+    \ell(\btheta)\approx\frac{1}{2(1-\gamma)}(\btheta-\btheta_t)^\top F_{\btheta_t}(\btheta-\btheta_t).
+\end{equation}
+Dropping the positive constant $(1-\gamma)$ from the linearized objective (which does not change the maximizer) and setting $\bar\delta:=2(1-\gamma)\delta$, the constraint $\ell(\btheta)\le\delta$ becomes a quadratic constraint with radius $\bar\delta$.
+\begin{boxdefinition}{Simplified Trust-Region Solution}{}
+     The approximated optimization problem can be rewritten as:
+\begin{equation}
+     \begin{cases}\displaystyle\btheta_{t+1}=\operatorname*{arg\,max}_{{\btheta}}
+        \nabla_{\btheta}J(\btheta_t)^\top(\btheta-\btheta_t)\\ 
+        \text{ s.t. }\quad(\btheta-\btheta_t)^\top
+    F_{\btheta_t}
+    (\btheta-\btheta_t)\le\bar\delta,\quad \bar\delta:=2(1-\gamma)\delta
+    \end{cases}.
+\end{equation}
+This is a \textit{linear-quadratic (LQ) problem}: a linear objective with a quadratic constraint.
+\end{boxdefinition}
+\subsection{Solution in the Whitened Space}
+\noindent In order to simplify the notation, we rewrite the problem by performing a change of coordinates: let $\mathbf x:=\btheta-\btheta_t$, and denote $\mathbf c:= \nabla_{\btheta}J(\btheta_t)$:
+\begin{equation}
+    \begin{cases}
+       \mathbf x=\btheta-\btheta_t\\
+      \mathbf c= \nabla_{\btheta}J(\btheta_t)
+    \end{cases}\implies\begin{cases}
+       \displaystyle\operatorname*{arg\,max}_{\mathbf x}& \mathbf c^\top\mathbf x\\ 
+        \text{ s.t. }&\mathbf x^\top
+    F_{\btheta_t}
+    \mathbf x\le\bar\delta
+    \end{cases}.
+\end{equation}
+Assuming that $F_{\btheta_t}$ is positive definite (the singular case is discussed in the remark below), the set $\mathbf x^\top
+    F_{\btheta_t}
+    \mathbf x\le\bar\delta$ defines an ellipsoid in the parameter space $\btheta$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/ellipsoid.eps} 
+    \caption{Example in $\R^2$.}
+\end{figure}
+We want to reformulate the optimization problem so that the constraint defines a ball in $\R^{\dim\btheta}$. This procedure is called \textbf{whitening}. We perform another change of coordinates: let $ F_{\btheta_t}^{\nicefrac{1}{2}}$ be the (symmetric positive definite) matrix such that
+\begin{equation}
+      F_{\btheta_t}^{\nicefrac{1}{2}} F_{\btheta_t}^{\nicefrac{1}{2}}=F_{\btheta_t}.
+\end{equation}
+We define the coordinates
+\begin{equation}
+    \tilde{\mathbf x}= F_{\btheta_t}^{\nicefrac{1}{2}}\mathbf x,
+\end{equation}
+hence
+\begin{equation}
+    \mathbf x= F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x}.
+\end{equation}
+We can then rewrite the LQ problem as
+\begin{equation}
+    \begin{cases}
+       \displaystyle\operatorname*{arg\,max}_{\tilde{\mathbf x}}& \mathbf c^\top( F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x})\\ 
+        \text{ s.t. }&( F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x})^\top
+    F_{\btheta_t}
+   ( F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x})\le\bar\delta
+    \end{cases}\implies\begin{cases}
+          \displaystyle\operatorname*{arg\,max}_{\tilde{\mathbf x}}&(F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c)^\top\tilde{\mathbf x}\\
+            \text{ s.t. }&
+            \underbrace{\tilde{\mathbf{x}}^\top
+            \tilde{\mathbf x}}_{\|\tilde{\mathbf x}\|^2}\le
+             \bar\delta
+    \end{cases}.
+\end{equation}
+So the constraint set in the new coordinates $\tilde{\mathbf x}$ is just a ball.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/ellipsoid2.eps} 
+    \caption{Example in $\R^2$.}
+\end{figure}
+The feasible set is a ball of radius $\sqrt{\bar\delta}$. Since the objective function is linear, the solution (if $\mathbf c\neq\mathbf 0$) lies on the boundary of that ball. In particular, we are trying to maximize
+\begin{equation}
+    (F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c)^\top\tilde{\mathbf x},
+\end{equation}
+which is maximal when $F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c$ and $\tilde{\mathbf x}$ are aligned (Cauchy--Schwarz inequality). The solution is therefore the vector in the direction of $F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c$ with length $\sqrt{\bar\delta}$:
+\begin{equation}
+    \tilde{\mathbf x}^*=\sqrt{\bar\delta}\,\frac{F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\mathbf c\|}.
+\end{equation}
+We write this explicitly by expanding $\mathbf c$:
+\begin{equation}
+     \tilde{\mathbf x}^*=\sqrt{\bar\delta}\,\frac{F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}.
+\end{equation}
+In the original coordinates $\mathbf x$, this solution reads
+\begin{equation}
+    \mathbf x^*= F_{\btheta_t}^{-\nicefrac{1}{2}}\sqrt{\bar\delta}\,\frac{F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}=\sqrt{\bar\delta}\,\frac{F_{\btheta_t}^{-1}\nabla_{\btheta}J(\btheta_t)}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}.
+\end{equation}
+Recalling that $\mathbf x=\btheta-\btheta_t$ is the parameter displacement, we obtain the update for the parameters:
+\begin{equation}
+    \btheta_{t+1}=\btheta_t+\sqrt{\bar\delta}\,\frac{F_{\btheta_t}^{-1}\nabla_{\btheta}J(\btheta_t)}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}.
+\end{equation}
+We denote
+\begin{equation}
+    \eta=\frac{\sqrt{\bar\delta}}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}
+\end{equation}
+to rewrite the solution in the following way.
+\begin{boxdefinition}{Natural Policy Gradient}{}
+    The update rule for the weights according to the \textit{natural policy gradient} is:\begin{equation}
+         \btheta_{t+1}=\btheta_t+\eta F_{\btheta_t}^{-1}\nabla_{\btheta}J(\btheta_t).
+    \end{equation}
+\end{boxdefinition}
+\noindent So, in practice, we move in the direction of the gradient pre-multiplied by the inverse of the Fisher information matrix.
+\begin{boxobservation}{}{}
+    The matrix $F_{\btheta_t}$ is generally invertible; if it is not, one can use the Moore--Penrose pseudoinverse:\begin{equation}
+         \btheta_{t+1}=\btheta_t+\eta F_{\btheta_t}^{\dagger}\nabla_{\btheta}J(\btheta_t).
+    \end{equation}
+\end{boxobservation}
+\subsection{The Trust Region Policy Optimization Algorithm}
+Since the solution is given by the LQ approximation of the original problem, it might violate the constraint on the KL divergence. In practice, we therefore perform a \textit{line search}: we start from the step size $\eta$ and iteratively halve it until the proposed solution falls into the trust region and does not decrease the surrogate objective. Here, $\mathcal L(\btheta):=\VA_{s\sim d_\mu^{\pi_t}}\big[\VA_{a\sim\pi_{\btheta}(\cdot\mid s)}[A^{\pi_t}(s,a)]\big]$ denotes the surrogate objective of Equation~\eqref{opt_TRegion}, for which $\mathcal L(\btheta_t)=0$. The detailed procedure is described in Algorithm~\ref{alg:TRPO}.
+\begin{algorithm}[H]
+\caption{Trust Region Policy Optimization (TRPO)}\label{alg:TRPO}
+\begin{algorithmic}[1]
+\State Compute the LQ approximation.
+\State Obtain $\Delta_t=F_{\btheta_t}^{-1}\nabla_{\btheta}J(\btheta_t)$ and $\eta$ from the LQ approximation.
+\For{$j=1,2,\dots, L$}
+    \State $\alpha^{(j)}=\nicefrac{\eta}{2^{\,j-1}}$
+    \State Compute the proposed update $\btheta'=\btheta_t+\alpha^{(j)}\Delta_t$
+    \If{$\mathcal L(\btheta')\ge 0$ and $\mathrm{KL}(\rho_{\pi_{\btheta_t}}\,\Vert\, \rho_{\pi_{\btheta'}})\le \delta$}
+    \State Set $\btheta_{t+1}=\btheta'$
+    \State\textbf{break}
+    \EndIf
+\EndFor
+\State If no $j$ satisfies the conditions, set $\btheta_{t+1}=\btheta_t$.
+\end{algorithmic}
+\end{algorithm}
+\section{Proximal Policy Optimization}
+The natural policy gradient algorithm has a drawback: the matrix 
+$F_{\btheta}$ lies in $\R^{\dim\btheta\times\dim\btheta}$. If the policy is a neural network, the number of parameters is huge, hence computing and inverting $F_{\btheta}$ can be computationally very expensive. To avoid such an inversion, we reformulate the optimization problem of Equation~\eqref{opt_TRegion} in a \textbf{relaxed fashion}: the constraint becomes a \textit{regularization term} (weighted by a scalar $\lambda$), and the problem becomes unconstrained:
+\begin{equation}
+    \btheta_{t+1}=\operatorname*{arg\,max}_{{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]\right]-\underbrace{\lambda [\overbrace{\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pit})}^{\ell(\btheta)}]}_{\text{regularization}}.
+\end{equation}
+This can be rewritten more explicitly as
+\begin{equation}
+    \btheta_{t+1}=\operatorname*{arg\,max}_{{\btheta}}
+        \VA_{s\sim d_\mu^{\pi_t}}\left[
+            \VA_{a\sim\pi_{{\btheta}}(\cdot\mid s)}\left[
+                A^{\pi_t}(s,a)
+            \right]\right]-\lambda \VA_{s\sim d_\mu^{\pi_t}}\left[
+                \mathrm{KL}\big(\pi_t(\cdot\mid s)\,\Vert\, \pit(\cdot\mid s)\big)
+                \right],
+\end{equation}
+where the constant factor $\frac{1}{1-\gamma}$ has been absorbed into $\lambda$. Rewriting the first term with importance sampling and expanding the KL term, we get (up to an additive constant independent of $\btheta$):
+\begin{equation}\label{penalty}
+    L^{\text{KL}}(\btheta)=\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+           \underbrace{\frac{\pit(a\mid s)}{\pi_t(a\mid s)}}_{\blueText{r_t(\btheta)}} A^{\pi_t}(s,a)
+        \right]
+    \right]
+    - \lambda \VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            -\ln \pit(a\mid s)
+        \right]
+    \right].
+\end{equation}
+The term $\blueText{r_t(\btheta)}$ highlights the importance-sampling relationship between the new policy $\pi_\btheta$ and the old policy $\pi_t$:\begin{itemize}
+    \item $r_t(\btheta)=1$: The new policy assigns exactly the same probability to action $a$ in state $s$ as the old one (e.g., when $\btheta = \btheta_t$).
+    \item $r_t(\btheta)>1$: Action $a$ has become more likely under the new policy.
+    \item $r_t(\btheta)<1$: Action $a$ has become less likely under the new policy.
+\end{itemize}
+Calculating and calibrating the coefficient of the KL penalty in Equation~\eqref{penalty} can be cumbersome. PPO-Clip circumvents this issue by removing the KL term altogether and acting directly on the ratio $r_t(\btheta)$: it removes any incentive for the ratio to leave a narrow range $[1 - \epsilon, \, 1 + \epsilon]$ around $1$ (with $\epsilon$ small, typically $0.1$ or $0.2$). The new objective function $ L^{\text{clip}}(\btheta)$ is called the \textbf{clipped surrogate objective}:\begin{equation}
+    L^{\text{clip}}(\btheta)=\VA_{s\sim d_\mu^{\pi_t}}\left[
+        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
+            \min\Big(
+                r_t(\btheta) A^{\pi_t}(s,a), \;
+                \operatorname{clip}\big(r_t(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) A^{\pi_t}(s,a)
+            \Big)
+        \right]
+    \right],
+\end{equation}
+where the clipping operator is defined as:
+\begin{equation}
+    \operatorname{clip}\big(r_t(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) =
+    \begin{cases}
+        1 - \epsilon & \text{if } r_t(\btheta) < 1 - \epsilon, \\
+        r_t(\btheta) & \text{if } 1 - \epsilon \le r_t(\btheta) \le 1 + \epsilon, \\
+        1 + \epsilon & \text{if } r_t(\btheta) > 1 + \epsilon.
+    \end{cases}
+\end{equation}
+The optimization problem becomes:\begin{equation}
+    \operatorname*{arg\,max}_{{\btheta}} L^{\text{clip}}(\btheta).
+\end{equation}
+\begin{itemize}
+    \item \textbf{Pros:}
+    \begin{itemize}
+        \item \textbf{Computational efficiency and speed:} Relies on first-order optimization (avoiding conjugate gradient and Fisher--vector products), achieving faster wall-clock training and high GPU/TPU utilization via multi-epoch mini-batch SGD.
+        \item \textbf{Simplicity and robustness:} Easier to implement with fewer moving parts, robust to hyperparameters, and works well across a wide range of tasks out of the box.
+        \item \textbf{Stability and improved sample reuse:} The clipping mechanism ensures stable updates without hard constraints while safely allowing multiple optimization epochs over the same collected batch.
+    \end{itemize}
+    \item \textbf{Cons:}
+    \begin{itemize}
+        \item \textbf{Lower sample efficiency than off-policy methods:} Lacks a replay buffer by default (data are discarded after each update phase), requiring more samples than off-policy algorithms such as SAC.
+        \item \textbf{No strict theoretical trust-region guarantee:} Clipping is a heuristic rather than a formal trust-region constraint, so the policy can still drift or oscillate, and clipping (along with advantage normalization) introduces estimation bias.
+        \item \textbf{Training sensitivities:} Can suffer from exploration collapse without sufficient entropy regularization, high variance in long-horizon credit assignment, and instabilities due to actor--critic coupling (critic lag and bootstrap bias).
+    \end{itemize}
+\end{itemize}
+\subsection{Practical On-Policy Implementation}
+To be implemented, the PPO algorithm needs an estimate of the advantage $A(s,a)$ at every step. We can build it from the critic's TD error:\begin{equation}
+    \delta_t=r_t+\gamma\hat V_\w(s_{t+1})-\hat V_\w(s_t),
+\end{equation}
+recalling that $\hat V_\w$ is parametrized by a set of weights $\w$. The $n$-step advantage uses $n$ actual rewards:\begin{equation}
+    \hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
+\end{equation}
+Following the $\mathrm{TD}(\lambda)$ idea, we take an exponentially weighted average of all the $n$-step advantages:\begin{equation}
+     \hat A_t^{\text{GAE}(\lambda)}=\sum_{l=0}^{\infty}(\gamma\lambda)^l\delta_{t+l}.
+\end{equation}
+This is called \textbf{Generalized Advantage Estimation (GAE)}; the factor $\lambda$ defines the trade-off between bias and variance. Given a trajectory $\tau=(s_0,a_0,r_0,s_1,\dots,s_{T-1},a_{T-1},r_{T-1},s_T)$, the sum is truncated at the end of the trajectory, and the GAE can be computed backwards starting from $\hat A_T^{\text{GAE}(\lambda)}=0$:\begin{equation}
+    \hat A_t^{\text{GAE}(\lambda)}=\delta_t+\gamma\lambda\hat A_{t+1}^{\text{GAE}(\lambda)}.
+\end{equation}
+We now describe the practical implementation of PPO:
+\begin{enumerate}
+    \item \textbf{Rollout Collection (On-Policy Sampling):} Using the current fixed policy $\pi_t = \pi_{\btheta_t}$ (often across $N$ parallel workers/environments), we collect a fixed-length batch $\mathcal{D}_t$ of $T$ transitions $(s_h, a_h, r_{h}, s_{h+1})$. For each transition, we store the old log-probabilities $\ln \pi_t(a_h \mid s_h)$ and compute the advantage estimates $\hat{A}_h$ (typically via Generalized Advantage Estimation, GAE) together with the value targets $\hat{R}_h = \hat{A}_h + \hat V_{\w_t}(s_h)$.
+    \item \textbf{Multi-Epoch Mini-Batch Optimization:} Instead of discarding $\mathcal{D}_t$ after a single gradient update, we treat $\pi_t$ as a fixed behavioral policy for a small number of epochs $K$ (e.g., $K \in \{3, \dots, 10\}$). In each epoch, we shuffle $\mathcal{D}_t$ into mini-batches and update the actor parameters $\btheta$ (initialized at $\btheta \leftarrow \btheta_t$) via stochastic gradient ascent (e.g., Adam) on the empirical clipped surrogate objective:
+    \begin{equation}
+        \hat{L}^{\text{clip}}(\btheta) = \frac{1}{|\mathcal{B}|} \sum_{(s_h, a_h) \in \mathcal{B}} \min\Big(
+            r_h(\btheta) \hat{A}_h, \;
+            \operatorname{clip}\big(r_h(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) \hat{A}_h
+        \Big),
+    \end{equation}
+    where $r_h(\btheta) = \frac{\pit(a_h \mid s_h)}{\pi_t(a_h \mid s_h)}$. In practice, the actor objective is often augmented with an entropy bonus $c_2\, \mathcal{H}\big(\pit(\cdot\mid s_h)\big)$ to encourage exploration. Simultaneously, the critic parameters $\w$ are updated by minimizing the squared-error value loss $\frac{1}{|\mathcal{B}|}\sum_{(s_h, a_h) \in \mathcal{B}} (\hat V_\w(s_h) - \hat{R}_h)^2$.
+    \item \textbf{Policy Synchronization and Buffer Discard:} Once the $K$ epochs are completed, we set $\btheta_{t+1} \leftarrow \btheta$ (and $\w_{t+1} \leftarrow \w$), \textbf{discard the entire buffer $\mathcal{D}_t$}, and repeat from Step 1 with the new policy $\pi_{t+1}$.
+\end{enumerate}
+\begin{algorithm}[H]
+\caption{Proximal Policy Optimization (PPO-Clip)}\label{alg:PPO}
+\begin{algorithmic}[1]
+\State Initialize actor parameters $\btheta_0$ and critic parameters $\w_0$
+\For{$t = 0, 1, 2, \dots$}
+    \State Collect a set of trajectories $\mathcal{D}_t$ by running policy $\pi_t = \pi_{\btheta_t}$ in the environment
+    \State Compute value estimates $\hat V_{\w_t}(s_h)$ and advantage estimates $\hat{A}_h$ (e.g., via GAE) for all steps in $\mathcal{D}_t$
+    \State Set $\btheta \leftarrow \btheta_t$ and $\w \leftarrow \w_t$
+    \For{epoch $= 1, \dots, K$}
+        \For{each mini-batch $\mathcal{B} \subset \mathcal{D}_t$}
+            \State Compute ratio $r_h(\btheta) = \frac{\pit(a_h \mid s_h)}{\pi_t(a_h \mid s_h)}$ for all $(s_h, a_h) \in \mathcal{B}$
+            \State Update actor $\btheta$ by maximizing $\hat{L}^{\text{clip}}(\btheta)$ \greenText{(via Adam / SGA)}
+            \State Update critic $\w$ by minimizing $\frac{1}{|\mathcal{B}|}\sum_{(s_h,a_h)\in\mathcal{B}} \big(\hat V_\w(s_h) - \hat{R}_h\big)^2$
+        \EndFor
+    \EndFor
+    \State Set $\btheta_{t+1} \leftarrow \btheta$ and $\w_{t+1} \leftarrow \w$, and discard $\mathcal{D}_t$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+\section{Deterministic Policy Gradient (DPG)}
+In standard Q-learning (or DQN), both action selection and the computation of the Bellman target $r + \gamma \max_{a'} Q(s', a')$ require maximizing over the actions at every single step:\begin{itemize}
+    \item If the actions are discrete and few, we can simply evaluate $Q(s,a)$ for all of them and take the largest.
+    \item If the actions are continuous (e.g., the motor torques of a robot), finding $\max_a Q(s,a)$ would require solving a nonlinear numerical optimization problem at every single iteration.
+    \item Discretization does not work either, because of the curse of dimensionality: if a robotic arm has $m = 7$ joints and we divide each joint into $k = 100$ bins, we get $100^7 = 10^{14}$ possible actions, an intractable number.
+\end{itemize}
+Instead of searching for the maximum from scratch every time, we train a separate neural network (a deterministic actor $a = \mu_\btheta(s)$) whose sole purpose is to directly approximate $\operatorname*{arg\,max}_a Q(s,a)$. To ensure that $\mu_\btheta(s)$ produces actions that maximize the critic $\hat{Q}(s, a)$, we update the actor's parameters $\btheta$ by increasing the value of $\hat{Q}$ via the chain rule:\begin{equation}
+    \nabla_\btheta \VA_s \left[ \hat{Q}\big(s, \mu_\btheta(s)\big) \right] = \VA_s \left[ \nabla_\btheta \mu_\btheta(s) \, \left. \nabla_a \hat{Q}(s,a) \right\vert_{a = \mu_\btheta(s)} \right],
+\end{equation}
+where, with gradients as column vectors, $\nabla_\btheta \mu_\btheta(s)\in\R^{\dim\btheta\times\dim a}$ is the transposed Jacobian of the actor.\begin{itemize}
+    \item $\nabla_a \hat{Q}(s,a)$ indicates in which direction to modify the action $a$ to increase the value $Q$ estimated by the critic.
+    \item $\nabla_\btheta \mu_\btheta(s)$ describes how the output action changes with the actor's weights $\btheta$, so that the weights can be modified to push the output action precisely in that direction.
+\end{itemize}
+\subsection{Twin Delayed DDPG (TD3)}
+There is a practical risk in the resulting actor--critic scheme (known as DDPG): since the actor moves blindly towards the peaks of the critic $\hat{Q}$, if the critic mistakenly overestimates some actions (approximation error/overestimation bias), the actor will immediately exploit these errors, causing the policy to diverge. TD3 addresses precisely this problem through clipped double Q-learning.\bigskip
+
+As a \textit{solution}, two independent critic networks are trained (with respective target networks $\hat{Q}(\cdot; \w_1^-)$ and $\hat{Q}(\cdot; \w_2^-)$), and the Bellman target uses the minimum of the two values:
+\begin{equation}
+    y = r + \gamma \min_{i=1,2} \hat{Q}(s', \tilde{a}; \w_i^-),
+\end{equation}
+where $\tilde a$ is the smoothed target action defined below. The expected value of the minimum of two estimators is less than or equal to the minimum of their expected values (Jensen's inequality, since the minimum is a concave function). This introduces a slight downward bias (underestimation), which is preferable to overestimation because it prevents error spikes from propagating into the targets.\bigskip
+
+A deterministic policy may over-adapt to narrow spikes of the $Q$ function, causing a high variance in the targets. To overcome this, a small noise (typically a clipped Gaussian) is added to the action produced by the target policy (\textit{target policy smoothing}):\begin{equation}
+    \tilde a = \mu_{\btheta^-}(s')+\operatorname{clip}\left(\mathcal N(0,\sigma^2),-c,c\right),
+\end{equation}
+where $\btheta^-$ denotes the parameters of the target actor.
+
+There is \textit{one last issue}: updating the actor at every single step while the critic is still unstable or inaccurate can lead to divergence. To overcome this, the policy (and the target networks) are updated less frequently than the critics (typically one actor update every two critic updates). This gives the critic time to converge and reduce its approximation error before the actor is moved in the direction indicated by its gradient.
+\section{Maximum-Entropy RL}
+In classical reinforcement learning, the agent seeks only to maximize the (discounted) sum of rewards $r_t$, often converging toward a deterministic policy that risks getting stuck in local optima or being fragile to perturbations. We can add an \textbf{entropy term} to the objective:\begin{itemize}
+    \item The agent is also ``paid'' (in terms of extra reward) to keep the uncertainty of its actions high, that is, to keep its entropy high. The entropy of a policy at state $s$ is defined as\begin{equation}
+        \mathcal H\big(\pi(\cdot\mid s)\big)=-\VA_{a\sim\pi(\cdot\mid s)}\left[\ln\pi(a \mid s)\right].
+    \end{equation}
+    Accordingly, the new objective is to find a policy that maximizes:\begin{equation}
+        J(\pi) = \VA_\pi \left[ \sum_{t \ge 0} \gamma^t \Big( r_t + \alpha \, \mathcal{H}\big(\pi(\cdot\mid s_t)\big) \Big) \right].
+    \end{equation}
+    \item We also consider a \textbf{temperature parameter} $\alpha\ge 0$, 
+    which regulates the relative importance of the entropy compared to the reward:\begin{itemize}
+        \item $\alpha=0$: The objective reverts to the standard one (classical RL, whose optimal policy can be taken deterministic/greedy).
+        \item $\alpha\rightarrow\infty$: The policy ignores the rewards and becomes completely random (the uniform policy).
+    \end{itemize}
+    \item \textbf{Soft Bellman Backup and Boltzmann Policy}: Solving the entropy-regularized maximization replaces the hard $\max_a Q(s,a)$ operator with a ``soft'' maximum (log-sum-exp), and the optimal policy assigns probabilities proportional to the exponential of the $Q$-values (Boltzmann/softmax policy):\begin{equation}
+        V_\alpha(s) = \alpha \ln \sum_a e^{Q(s,a)/\alpha}, \qquad \pi(a \mid s) \propto e^{Q(s,a)/\alpha}.
+    \end{equation}
+\end{itemize}
+\subsection{Soft Actor-Critic (SAC)}
+\textbf{Soft Actor-Critic (SAC)} combines the core stabilizing mechanisms of TD3 (off-policy learning with a replay buffer and twin critics) with the \textbf{Maximum-Entropy RL} framework, while employing a \textbf{stochastic actor} $\pit$ (unlike the deterministic actor used in TD3). The goal is to maximize both the expected return and the policy entropy $\mathcal{H}\big(\pit(\cdot\mid s)\big) = -\VA_{a \sim \pit(\cdot \mid s)}[\ln \pit(a \mid s)]$, weighted by the temperature parameter $\alpha \ge 0$:
+\begin{itemize}
+    \item \textbf{Critic Target (Twin Minimum + Entropy Bonus):} Two independent action-value critics $Q_{\w_1}(s,a)$ and $Q_{\w_2}(s,a)$ (with corresponding target networks $Q_{\w_1^-}$ and $Q_{\w_2^-}$) are trained to mitigate overestimation bias. Sampling the next action $a' \sim \pit(\cdot \mid s')$ from the current stochastic policy, the soft Bellman target is given by:
+    \begin{equation}
+        y = r + \gamma \left( \min_{i=1,2} Q_{\w_i^-}(s', a') - \alpha \ln \pit(a' \mid s') \right),
+    \end{equation}
+    where subtracting $\alpha \ln \pit(a' \mid s')$ is a single-sample estimate of adding the entropy bonus $+\alpha \mathcal{H}\big(\pit(\cdot\mid s')\big)$. Each critic is updated by minimizing the mean squared Bellman error $\VA_{(s,a,r,s') \sim \mathcal{D}} \big[ (Q_{\w_i}(s,a) - y)^2 \big]$ over transitions sampled from a replay buffer $\mathcal{D}$.
+    \item \textbf{Actor Update (Reparameterization Trick):} To backpropagate gradients from the critics through the stochastic sampling process into the actor parameters $\btheta$, actions are expressed via the \textit{reparameterization trick} as a deterministic, differentiable function $a = f_\btheta(\boldsymbol{\varepsilon}; s)$ of an independent Gaussian noise vector $\boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$. The actor is updated by minimizing:
+    \begin{equation}
+        J_\pi(\btheta) = \VA_{s \sim \mathcal{D}, \, \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left[ \alpha \ln \pit\big(f_\btheta(\boldsymbol{\varepsilon}; s) \mid s\big) - \min_{i=1,2} Q_{\w_i}\big(s, f_\btheta(\boldsymbol{\varepsilon}; s)\big) \right],
+    \end{equation}
+    which is equivalent (in expectation) to maximizing the soft Q-value $\min_{i=1,2} Q_{\w_i}(s,a) + \alpha \mathcal{H}\big(\pit(\cdot\mid s)\big)$.
+    \item \textbf{Bounded Actions and Jacobian Correction:} In continuous control tasks, each action component is typically bounded within a finite interval $[-1, 1]$. The policy network first samples an unbounded Gaussian variable $\mathbf{u} \sim \mathcal{N}(\boldsymbol{\mu}_\btheta(s), \operatorname{diag}(\boldsymbol{\sigma}_\btheta^2(s)))$ and then applies a hyperbolic tangent squashing function $a = \tanh(\mathbf{u})$. By the change-of-variables formula for probability densities, computing the exact log-density of $a$ requires subtracting the log-determinant of the Jacobian of the $\tanh$ transformation:
+    \begin{equation}
+        \ln \pit(a \mid s) = \ln \mathcal{N}\big(\mathbf{u} \mid \boldsymbol{\mu}_\btheta(s), \operatorname{diag}(\boldsymbol{\sigma}_\btheta^2(s))\big) - \sum_{i} \ln\big(1 - \tanh^2(u_i)\big).
+    \end{equation}
+    \item \textbf{Automatic Temperature Tuning:} Rather than fixing $\alpha$ manually, modern SAC implementations optimize $\alpha$ automatically via gradient descent to keep the expected policy entropy close to a predefined target threshold $\bar{\mathcal{H}}$ (typically set to $-\dim(\mathcal{A})$):
+    \begin{equation}
+        J(\alpha) = \VA_{s \sim \mathcal{D}, \, a \sim \pit(\cdot \mid s)} \left[ -\alpha \big( \ln \pit(a \mid s) + \bar{\mathcal{H}} \big) \right].
+    \end{equation}
+\end{itemize}

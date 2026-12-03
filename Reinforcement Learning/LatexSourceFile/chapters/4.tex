@@ -1,0 +1,881 @@
+\chapter{Approximate Policy Iteration}\label{chap:API}
+In this chapter we \textit{drop the assumption} of knowing the Markov decision process; this approach is \textbf{model free}, i.e. the transition function is not known and the states can't be enumerated.
+\begin{quote}
+    \textbf{Example}: Consider a quadruped robot learning to walk on uneven terrain (gravel, ice, slopes), where states $s \in S$ are continuous sensor readings and actions $a \in A$ are motor torques. The MDP is unknown because unpredictable ground friction and slipping make it impossible to model the exact transition probabilities $p(s' \mid s, a)$ or the reward function $r(s, a)$ in advance.
+\end{quote}
+In the standard version of policy iteration, we update the policy in a greedy fashion with respect to the action-value function:
+\begin{itemize}
+    \item let $\pi_t$ be the policy at time step $t$,
+    \item $Q^{\pi_t}$ is computed on all the state-action pairs $(s,a)$:
+    \begin{equation}
+        Q^\pi(s,a)=r(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}[V^\pi(s')]=
+        r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\pi(s')
+    \end{equation}
+    \item the policy is improved by changing its behavior on each state $s$:
+    \begin{equation}
+        \pi_{t+1}(s)=\operatorname*{arg\,max}_{a\in A}Q^{\pi_t}(s,a)
+    \end{equation}
+\end{itemize}
+This method requires iterating over all the states and knowing the model, so it can't be applied in a model-free setting. We will use \textbf{function approximators}:
+\begin{equation}
+    \boxed{Q(s,a)\simeq \hat Q(s,a;\mathbf w)}
+\end{equation}
+$\hat Q$ is a parametrized function defined by the vector of weights $\mathbf w$; $\hat Q$ can be a linear regressor as well as a neural network. The methods that we will see explore the environment and dynamically update the weights $\mathbf w$ of the approximate function; since the policy is chosen to be greedy with respect to $\hat Q$, updating the weights means updating the policy. There are two main categories of methods that work in a model-free setting: Monte-Carlo methods and Temporal Difference methods.
+\begin{boxobservation}{About the State Space}{}
+    Both methods also work with a discrete state space; in such a case the approximation of the action-value function is simply a table that associates a value to each state-action pair. We will see how these methods work with both discrete and uncountable state spaces.
+\end{boxobservation}
+If the state space is discrete but huge (e.g. Chess), a function approximator is used due to the impossibility of keeping such a large table in memory.
+\section{Monte-Carlo Method}
+The general idea of this method is to make the agent explore the environment by using the current policy (defined by the current approximation of $Q$) for a whole episode, then use the cumulative reward to update the action-value function approximation. In particular, the agent explores the environment in order to build a dataset of the following structure:
+\begin{equation}
+    \mathcal D = \{((s_i,a_i),y_i)\}_{i=1}^N
+\end{equation}
+where the data points $(s_i,a_i)$ are state-action pairs and the labels $y_i$ are estimates of the action-value function.
+The procedure samples state-action pairs and runs $M$ episodes starting from each of them; by averaging the cumulative rewards, it obtains an estimate of the action-value function for the current policy.
+\subsection{Sampling}\label{MC_sampling}
+During the Monte-Carlo method, at each iteration $t$ with a policy $\pi_t(s) = \operatorname*{arg\,max}_{a \in A} \hat{Q}(s,a; \mathbf{w}_t)$, we have to sample state-action pairs properly. Sampling uniformly at random wouldn't make any sense, since a specific pair $(s,a)$ might be unreachable in the environment (or under $\pi_t$).
+We will sample the pairs using the \textbf{discounted visit distribution} $d_{s_0}^\pi$.
+\begin{boxdefinition}{}{}
+    Let $s_0$ be a state and $\pi$ a policy. The discounted visit distribution assigns to each state-action pair the (discounted) probability of being visited, starting from $s_0$ and applying $\pi$:
+    \begin{equation}
+        d^\pi_{s_0}(s, a) = (1 - \gamma) \sum_{h=0}^\infty \gamma^h \mathbb{P}^\pi_h(s, a\mid s_0)
+    \end{equation}
+    where $\mathbb{P}^\pi_h(s, a\mid s_0)$ is the exact probability of being in the pair $( s, a )$ at time step $h$, starting from
+    $s_0 $ and choosing the actions according to $\pi$.
+\end{boxdefinition}
+If $\mu_0$ is the initial state distribution, the general discounted visit distribution (that does not consider a fixed initial state) is
+$d^\pi(s, a) = \VA_{s_0\sim\mu_0}[d^\pi_{s_0}(s, a) ]$.
+We can sample a pair from $d^\pi(s, a)$ in the following way:
+\begin{itemize}
+    \item We \blueText{ sample } an integer $h\ge0$ from a geometric distribution with parameter $(1-\gamma)$, i.e. $\Prob(h=k)=(1-\gamma)\gamma^k$.
+    \item We make the agent perform $h$ steps by using the policy $\pi$, starting from $s_0\sim \mu_0$.
+    \item Once the agent reaches the $h$-th step, it is in the state $\tilde{s} = s_h$; we select the action $\tilde{a} \sim \pi(\cdot \mid s_h)$, then add the pair $(\tilde s,\tilde a)$ to the dataset. In this way $(\tilde s,\tilde a)$ is distributed exactly according to the theoretical distribution $d^\pi(s, a)$.
+\end{itemize}
+\noindent\blueText{\textbf{How to sample $h$}? } In practice, we sample a random number $u$ from a uniform distribution in $[0,1)$, and select:
+\begin{equation}
+    h = \left\lfloor \frac{\ln(1 - u)}{\ln(\gamma)} \right\rfloor.
+\end{equation}
+\subsection{The Algorithm in Continuous State Space}
+Having fixed two hyperparameters $N$ and $M$ (natural numbers), the method is the following:
+\begin{enumerate}
+    \item Let $\hat Q(s,a ; \mathbf w_t)$ be the current estimate with weights $\mathbf w_t$, which defines a policy $$\pi_t(s)=\operatorname*{arg\,max}_{a\in A}\hat Q(s,a; \mathbf w_t).$$
+    \item $N$ state-action pairs $\{(s_i,a_i)\}_{i=1}^N$ are sampled according to the method of Subsection \ref{MC_sampling}.
+    \item For each pair $(s_i,a_i)$, we make the agent start from it and then execute the current policy $\pi_t(s)$; this is done $M$ times. $M$ episodes are executed, and the $j$-th episode produces a trajectory:
+    \begin{equation}
+        \tau_j=\{s_i,a_i,r_{j0},s_{j1},a_{j1},r_{j1},
+        s_{j2},a_{j2},r_{j2},\dots,s_{jk},a_{jk},r_{jk}\}
+    \end{equation}
+    where $k$ is the duration of the episode. The cumulative discounted reward of the $j$-th episode is:
+    \begin{equation}\label{eq:MC_return}
+        G^{(j)}=r_{j0}+\gamma r_{j1} + \gamma^2r_{j2}+\dots + \gamma^kr_{jk}.
+    \end{equation}
+    \item The label $y_i$ for the pair $(s_i,a_i)$ is the average of the cumulative rewards of the $M$ episodes:
+    \begin{equation}
+        y_i = \frac{1}{M} \sum_{j=1}^M G^{(j)}
+    \end{equation}
+    so at the end of this procedure, called \textbf{Roll-Out}, we have a labeled dataset $\mathcal D = \{((s_i,a_i),y_i)\}_{i=1}^N$.
+    \item Now we want to solve the following minimization problem:
+    \begin{equation}
+        \boxed{\mathbf w^*= \operatorname*{arg\,min}_{\mathbf{w}} \sum_{i=1}^N \big(\hat{Q}(s_i, a_i; \mathbf{w}) - y_i\big)^2}
+    \end{equation}
+    The solution of this problem depends on the structure of the function approximator $\hat Q$:
+    \begin{itemize}
+        \item If $\hat Q(s,a;\mathbf w)=\mathbf w^\top\boldsymbol\phi(s,a)$ is a linear regressor with feature vector $\boldsymbol\phi$, the solution is given in closed form:
+        \begin{equation}
+            \mathbf{w}^* = \left( \sum_{i=1}^N \boldsymbol{\phi}(s_i, a_i)\boldsymbol{\phi}(s_i, a_i)^\top \right)^{-1} \sum_{i=1}^N \boldsymbol{\phi}(s_i, a_i) y_i
+        \end{equation}
+        \item If $\hat Q$ is a nonlinear model (such as a neural network) we update the weights iteratively via gradient descent for several epochs on the collected dataset $\mathcal{D}$:
+        \begin{equation}
+            \mathbf{w} \leftarrow \mathbf{w} + \alpha \Big[ y_i - \hat{Q}(s_i, a_i; \mathbf{w}) \Big] \nabla_{\mathbf{w}} \hat{Q}(s_i, a_i; \mathbf{w})
+        \end{equation}
+        with $\alpha$ a positive step size. This update is repeated until convergence.
+    \end{itemize}
+    \item By setting $\mathbf w_{t+1}=\mathbf w^*$ we update the weights; the new policy $\pi_{t+1}(s)=\operatorname*{arg\,max}_{a\in A}\hat Q(s,a; \mathbf w_{t+1})$ will be used for the next iteration.
+\end{enumerate}
+\begin{boxobservation}{}{}
+    The method presented assumes that we can start $M$ episodes from a given starting pair. This is possible if we have a simulator of the environment, but not in real scenarios (online).
+\end{boxobservation}
+To use this method in a real scenario where we can't start from the same pair $M$ times, we proceed as follows:
+\begin{enumerate}
+    \item Starting from an initial state $s_0$, we execute the policy for a whole episode, obtaining a trajectory:
+    \begin{equation}
+        \tau=\{s_0,a_0,r_{0},s_{1},a_{1},r_{1},
+        s_{2},a_{2},r_{2},\dots,s_{k},a_{k},r_{k}\}
+    \end{equation}
+    \item each state-action pair visited will be a data point:
+    \begin{equation}
+        (s_0,a_0), \ (s_1,a_1), \ (s_2,a_2),\dots,(s_k,a_k)
+    \end{equation}
+    \item The label is the discounted cumulative reward collected from that state-action pair up to the end of the episode:
+    \begin{align}
+        &y_0= r_0+\gamma r_1+\gamma^2 r_2+\dots + \gamma^k r_k = G_0\\
+        &y_1= r_1+\gamma r_2+\dots + \gamma^{k-1} r_k= G_1\\
+        &y_2= r_2+\dots + \gamma^{k-2} r_k= G_2\\
+        &\vdots \\ &y_k=r_k= G_k.
+    \end{align}
+    \item In this case the dataset $\mathcal D = \{((s_i,a_i),y_i)\}_{i=0}^k$ is obtained, and the fitting procedure can be carried out.
+\end{enumerate}
+\begin{boxobservation}{}{}
+    If the MDP has an infinite horizon, we need a termination condition for an episode.
+\end{boxobservation}
+\subsection{Discrete State Space Case}
+How is the Monte-Carlo method performed if the state space can be enumerated? In such a case, the action-value approximation is a table $\hat Q(s,a)$. The exploration procedure is done in the same way as in the continuous case; after having sampled the dataset
+\begin{equation}
+    \mathcal D = \{((s_i,a_i),y_i)\}_{i=1}^N
+\end{equation}
+the table entries for each $(s_i,a_i)$ present in $\mathcal D$ are updated in the following way:
+\begin{equation}
+    \boxed{\hat Q(s_i, a_i) \leftarrow \hat Q(s_i, a_i) + \alpha \big[ y_i - \hat Q(s_i, a_i) \big]}
+\end{equation}
+where $\alpha$ is a fixed value in $(0,1)$; this rule is called \textbf{moving average update}. Furthermore:
+\begin{itemize}
+    \item In an offline/simulation setting $y_i$ is the average of the cumulative discounted rewards of $M$ episodes.
+    \item In an online setting $y_i=G_i$ is the discounted cumulative reward collected from the state-action pair $(s_i,a_i)$ up to the end of the episode.
+\end{itemize}
+\section{Temporal Difference}
+In the Monte-Carlo method, to know how much a move $(s, a)$ is worth, you have to play the entire episode to the end and collect the real return $G$. This creates two practical problems:
+\begin{itemize}
+    \item The final result depends on thousands of future random events (high variance).
+    \item If a game lasts $10000$ moves (or never ends), you never update your estimate.
+\end{itemize}
+Temporal Difference solves both problems by combining real experience with bootstrapping (using an existing estimate to update another estimate):
+\begin{quote}
+   Instead of waiting for the end of the episode, the agent takes a single step into the real world, considers the immediate reward $r$ and the next state $s'$, and uses the current estimate at $s'$ to guess the rest of the future.
+\end{quote}
+\subsection{Discrete State Space Case}
+The update rule of the Temporal Difference method in its base form is denoted $TD(0)$; it considers only the next step and has the same moving average structure as Monte Carlo:
+\begin{itemize}
+    \item Let $\hat Q$ be the current table at time step $t$; the agent is in the state $s$ and uses the policy $\pi_t$ to choose an action $a$.
+    \item The agent executes $a$, ends up in $s'$ and observes a reward $r$.
+    \item It updates the entry $\hat Q(s,a)$ as follows:
+    \begin{equation}\label{TD}
+        \boxed{
+            \hat Q(s,a) \leftarrow \hat Q(s,a) + \alpha
+            \underbrace{\left[
+                r + \gamma \hat Q(s', \cdot) - \hat Q(s,a)
+            \right]}_{\delta}
+        }.
+    \end{equation}
+\end{itemize}
+The term $\delta$ is called \textbf{TD error}:
+\begin{itemize}
+    \item If $\delta > 0$: the move went better than expected $\rightarrow$ increase $\hat Q(s,a)$.
+    \item If $\delta < 0$: the move went worse than expected $\rightarrow$ decrease $\hat Q(s,a)$.
+    \item If $\delta = 0$: the entry is not updated (the previous estimate was correct).
+\end{itemize}
+\begin{boxobservation}{}{}
+    In Equation \eqref{TD} there is an ambiguous term $\hat Q(s', \cdot)$: the action considered in the next state $s'$ is not specified and is replaced with a dot. The way we choose that action determines two different algorithms.
+\end{boxobservation}
+\subsection{Continuous State Space Case}
+In this case, instead of having a table $\hat Q(s,a)$ we have (at time step $t$) the weights $\mathbf w_t$ that define the approximation $\hat Q(s,a;\mathbf w_t)$. The application of the TD algorithm to this case is straightforward; we take a step in the gradient direction:
+\begin{itemize}
+    \item The agent is in the state $s$ and uses the policy $\pi_t$ (defined by $\mathbf w_t$) to choose an action $a$.
+    \item The agent executes $a$, ends up in $s'$ and observes a reward $r$.
+    \item It updates the weights as follows:
+    \begin{equation}
+        \boxed{
+            \mathbf{w}_{t+1} \leftarrow \mathbf{w}_t + \alpha \Big[ r + \gamma \hat{Q}(s', \cdot; \mathbf{w}_t) - \hat{Q}(s, a; \mathbf{w}_t) \Big] \nabla_{\mathbf{w}_t} \hat{Q}(s, a; \mathbf{w}_t)
+        }.
+    \end{equation}
+\end{itemize}
+Also in this case, the term $\hat{Q}(s', \cdot; \mathbf{w}_t)$ does not have a specified action; the choice depends on the specific algorithm.
+\subsection{Q-Learning and SARSA}
+As mentioned, the choice of the next action in the TD update determines the algorithm. Q-Learning and SARSA are two TD algorithms that choose the action in $\hat Q(s', \cdot)$ differently.
+
+Both algorithms work in real time during the exploration of the environment: the agent executes a step and the $Q$ function is updated according to the Temporal Difference rule after observing the reward.
+\begin{boxobservation}{}{}
+    Both methods choose the action to execute according to an $\epsilon$-greedy policy (exploration vs exploitation).
+\end{boxobservation}
+\noindent How do these two algorithms differ from each other?
+\begin{itemize}
+    \item \textbf{Q-Learning} (Off-Policy): it always uses the best action in $s'$ relative to $\hat Q$, regardless of the action the agent will actually take next.
+    \item \textbf{SARSA} (On-Policy): it uses the action $a'$ that the agent will actually choose in the next step following the current policy.
+\end{itemize}
+\noindent In practice they differ in the update rule:
+\begin{algorithm}[H]
+\caption{Q-Learning}\label{alg:Q-Learning}
+\begin{algorithmic}[1]
+    \State initialize $Q(s,a)$ for each state-action pair arbitrarily. Let $Q(s^*,a)=0$ for all $a\in A$ if $s^*$ is a terminal state.
+    \ForAll{episodes}
+    \State choose an initial state $s$
+    \While{$s$ is not a terminal state}
+    \State select an action $a$ for $s$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \State perform $a$ on $s$ and observe $r=R(s,a)$ and the next state $s'$
+    \State $Q(s,a)\leftarrow Q(s,a)+\alpha\left[r+\gamma\max_{a'} Q(s',a')-Q(s,a)\right]$
+    \State $s\leftarrow s'$
+    \EndWhile
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\begin{algorithm}[H]
+\caption{SARSA}\label{alg:SARSA}
+\begin{algorithmic}[1]
+    \State initialize $Q(s,a)$ for each state-action pair arbitrarily. Let $Q(s^*,a)=0$ for all $a\in A$ if $s^*$ is a terminal state.
+    \ForAll{episodes}
+    \State choose an initial state $s$
+    \State select an action $a$ for $s$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \While{$s$ is not a terminal state}
+    \State perform $a$ on $s$ and observe $r=R(s,a)$ and the next state $s'$
+    \State choose the next action $a'$ for $s'$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \State $Q(s,a)\leftarrow Q(s,a)+\alpha\left[r+\gamma Q(s',a')-Q(s,a)\right]$
+    \State $s\leftarrow s'$
+    \State $a\leftarrow a'$
+    \EndWhile
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\section{n-Step Bootstrapping}
+In the domain of \textit{Statistics}, with \textbf{Bootstrapping} we mean the process of inferring a result for a population, from a result found on a collection of smaller random samples from that population.
+\begin{boxobservation}{}{}
+    The following section assumes that the state space is discrete ($\hat V$ and $\hat Q$ are tables).
+\end{boxobservation}
+The Temporal Difference method and the Monte-Carlo method have a similar structure: the latter considers the discounted cumulative rewards up to the end of the episode, while the former considers only the immediate reward. The $n$-step bootstrapping is a generalization of the Temporal Difference that considers the cumulative reward of the subsequent $n$ steps.
+For example, if we are in a discrete setting and we have an estimation of $\hat V(s)$ for each state $s$, during an episode of $k$ steps the $n$-step bootstrapping (assume we are at time $t$) computes the estimated value as follows:
+\begin{align}
+    &n=1,\qquad y=r_t+\gamma \hat V(s_{t+1}) \\
+    &n=2,\qquad y=r_t+\gamma r_{t+1}+\gamma^2 \hat V(s_{t+2}) \\
+    &n=3,\qquad y=r_t+\gamma r_{t+1}+\gamma^2 r_{t+2}+\gamma^3\hat V(s_{t+3}) \\
+    &\vdots \nonumber \\
+    &n=\infty,\qquad y=G_t=\sum_{i=0}^{k-t-1}\gamma^i r_{t+i} \ \text{ (Monte-Carlo)}
+\end{align}
+by applying the current policy (if the episode terminates at step $k \le t+n$, the target truncates to the Monte-Carlo return $G_t$ with no bootstrap term). After having computed $y$, the update of $\hat V$ is performed as follows:\begin{equation}
+    \hat V(s_t)\leftarrow\hat V(s_t)+\alpha\left(y-\hat V(s_t)\right)
+\end{equation}
+in case we are estimating the state-action value function, the target $y$ must use $\hat{Q}$ as the bootstrap term (e.g., $y = \sum_{i=0}^{n-1}\gamma^i r_{t+i} + \gamma^n \hat{Q}(s_{t+n}, a_{t+n})$ for on-policy $n$-step SARSA; note that extending Q-Learning to $n > 1$ steps off-policy requires importance sampling or expected/tree-backup targets, since intermediate actions follow the behavior policy rather than the greedy policy), and the update is:\begin{equation}
+    \hat{Q}(s_t, a_t) \leftarrow \hat{Q}(s_t, a_t) + \alpha \left( y - \hat{Q}(s_t, a_t) \right).
+\end{equation}
+\begin{algorithm}[H]
+\caption{$n$-step TD for estimating $\hat V \approx v_\pi$}\label{alg:nstepTD}
+\begin{algorithmic}[1]
+    \Require a policy $\pi$, step size $\alpha \in (0, 1]$, a positive integer $n$, discount factor $\gamma \in [0, 1]$
+    \State initialize $\hat V(s)$ for each state arbitrarily. Let $\hat V(s^*)=0$ if $s^*$ is a terminal state.
+    \State \greenText{(all store and access operations for $s_t$ and $r_t$ can take their index $\bmod\ (n+1)$; note that here rewards are 1-indexed, i.e., $r_{t+1}=R(s_t,a_t)$)}
+    \ForAll{episodes}
+        \State choose and store an initial non-terminal state $s_0$
+        \State $T \leftarrow \infty$
+        \State $t \leftarrow 0$
+        \Repeat
+            \If{$t < T$}
+                \State select an action $a_t$ for $s_t$ according to $\pi(\cdot \mid s_t)$
+                \State perform $a_t$ on $s_t$ and observe $r_{t+1}=R(s_t,a_t)$ and the next state $s_{t+1}$
+                \State store $r_{t+1}$ and $s_{t+1}$
+                \If{$s_{t+1}$ is a terminal state ($s^*$)}
+                    \State $T \leftarrow t + 1$
+                \EndIf
+            \EndIf
+            \State $\tau \leftarrow t - n + 1$ \quad\greenText{($\tau$ is the time whose state's estimate is being updated)}
+            \If{$\tau \ge 0$}
+                \State $G \leftarrow \sum_{i=\tau+1}^{\min(\tau+n, T)} \gamma^{i-\tau-1} r_i$
+                \If{$\tau + n < T$}
+                    \State $G \leftarrow G + \gamma^n \hat V(s_{\tau+n})$
+                \EndIf
+                \State $\hat V(s_\tau) \leftarrow \hat V(s_\tau) + \alpha \left[G - \hat V(s_\tau)\right]$
+            \EndIf
+            \State $t \leftarrow t + 1$
+        \Until{$\tau = T - 1$}
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+How should we choose $n$? In practice, it is observed that intermediate values for $n$ perform better than the extremes (TD and Monte-Carlo), observe Figure \ref{nstepboot}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{images/nstepboot.png}
+    \caption{RMS over 19 states for different values of $n$.}
+    \label{nstepboot}
+\end{figure}
+On the vertical axis there is the root mean square error over 19 states between the real value function and the estimation through the n-step bootstrapping, on the horizontal axis different values for $\alpha$, each curve represents a different value for $n$. Notice how the best results are obtained with $n=2$, $n=4$ and $n=8$.
+SARSA can be directly modified by using the $n$ subsequent steps instead of only the first one; extending Q-Learning to $n > 1$ steps off-policy requires importance sampling or expected/tree-backup targets (see the next section).
+
+\subsection{$\lambda$-Return}
+In a practical scenario, how can we know that a certain value of $n$ is the best choice? An idea is to consider different values of $n$ and average the return, using that as the label $y$:
+\begin{align}
+    &n=2,\qquad G_t^{(2)}=r_t+\gamma r_{t+1}+\gamma^2 \hat V(s_{t+2}) \\
+    &n=4,\qquad G_t^{(4)}=r_t+\gamma r_{t+1}+\gamma^2 r_{t+2}+\gamma^3r_{t+3}+\gamma^4\hat V(s_{t+4})\\
+    &y=\frac{1}{2}\left(G_t^{(2)}+G_t^{(4)}\right).
+\end{align}
+The $\lambda$-return method averages the returns for all the values of $n$, theoretically from $n=1$ to $n=\infty$. After having chosen a constant $\lambda\in[0,1]$ we compute the weighted average as:\begin{equation}
+    \boxed{y = G_t^\lambda = (1-\lambda)\sum_{n=1}^{\infty} \lambda^{n-1} G_t^{(n)}}
+\end{equation}
+Each return $G_t^{(n)}$ is multiplied by the weight $(1-\lambda)\lambda^{n-1}$. As you move to the right in the diagram (increasing $n$, i.e., looking further into the future), the weight decreases by a factor of $\lambda$ at each step. Factor $(1-\lambda)$ is needed to normalize the geometric series, ensuring the weights sum to $1$; note that the return $y = G_t^\lambda$ can take arbitrary real values, not necessarily in $[0,1]$.\bigskip 
+
+In a finite episode terminating at step $k$, all returns with $n \ge k-t$ coincide with the full Monte-Carlo return. To ensure the weights still sum to $1$, all the remaining weight in the tail is assigned to the final term (the one reaching the terminal state), which in fact equals $\lambda^{k-t-1}$.\begin{itemize}
+    \item If $\lambda =0$, we obtain exactly the Temporal Difference method $TD(0)$.
+    \item If $\lambda=1$, we obtain the full Monte-Carlo method (in the finite-episode form, where the terminal weight $\lambda^{k-t-1} = 1$, or as $\lim_{\lambda \to 1^-}$).
+\end{itemize}
+This formulation of the $\lambda$-return method is called \textbf{forward-view}; to compute the label we need the weighted average of all the $n$-step returns within the current episode, looking forward to the terminal state. This cannot be applied online, since to update the value function we would need to wait until the end of the episode.
+\subsection{Backward-View and Eligibility Traces}
+During the execution of an episode, instead of waiting the end to update $\hat V(s_t)$, we compute the immediate temporal difference error $\delta_t=r_t+\gamma \hat V(s_{t+1})-\hat V(s_{t})$  and we \textbf{propagate it backwards}, to the states visited in the previous time steps.
+
+Before explaining how this is done we introduce the \textbf{Eligibility Traces}, this is a function $E_t(s)$ (to be updated at every time step) that assign a credit to each state.\begin{boxdefinition}{Eligibility Traces}{ET}
+   $E_t(s)$ measures how ``eligible'' the state $s$ is to receive an update: the more recent it is and the more times it has been visited, the higher its trace.
+   \begin{equation}
+    E_t(s)=\begin{cases}
+        \gamma\lambda E_{t-1}(s)+1&\text{if }s=s_t\\
+        \gamma\lambda E_{t-1}(s)&\text{if }s\neq s_t
+    \end{cases}.
+   \end{equation}
+   Can be rewritten using the indicator function:\begin{equation}
+     E_t(s)=\gamma\lambda E_{t-1}(s)+I(s=s_t)
+   \end{equation}
+\end{boxdefinition}
+The eligibility trace of all states decays exponentially over time with the factor $\gamma\lambda$, except for the currently visited state, which is incremented by 1. 
+
+The $n$-step bootstrapping is modified by using these eligibility traces, at each time step, instead of updating only the value of $\hat V$ on the current state, we update the value for all the states using as weight the respective eligibility trace:\begin{equation}
+    \boxed{\hat V(s)\leftarrow \hat V(s)+\alpha\underbrace{\left(
+     r_t+\gamma \hat V(s_{t+1})-\hat V(s_{t})   
+    \right)}_{\delta_t}E_t(s), \qquad \forall s\in S}
+\end{equation}
+the eligibility trace of state $s$ acts as a weight that decides how much responsibility to attribute to state $s$ for the mistake it just made: the more recently (and frequently) you visited $s$, the larger $E_t(s)$ is and the larger the correction will be.
+The eligibility traces takes into account both the \textbf{recency} and \textbf{frequency}.  This is also called \textbf{backward-view} of the $n$-step bootstrapping.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/Eligibility.png}
+    \caption{The graph above shows the visits over time to the state, the graph below the evolution over time of its eligibility trace.}
+\end{figure}
+\noindent At the beginning, all the states are initialized as $E_{-1}(s)=0$.\begin{itemize}
+    \item If $\lambda=0$ the decay term $\gamma\lambda E_{t-1}(s)$ vanishes completely. Only the indicator function $I(s_t = s)$ remains. Since the eligibility trace is non-zero (and equal to $1$) only for the current state $s_t$, the global update of $TD(\lambda)$ only modifies $\hat V(s_t)$, the method reduced to the classical $TD(0)$.
+    \item If $\lambda=1$ and $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the sum of discounted TD errors equals the Monte-Carlo error:
+    \begin{align}
+&\sum_{i=t}^{k-1} \gamma^{i-t} \delta_i = \delta_t + \gamma\delta_{t+1} + \gamma^2\delta_{t+2} + \dots + \gamma^{k-1-t}\delta_{k-1} \nonumber \\
+&= \big(r_t + \gamma \hat{V}(s_{t+1}) - \hat{V}(s_t)\big) + \gamma\big(r_{t+1} + \gamma \hat{V}(s_{t+2}) - \hat{V}(s_{t+1})\big) + \dots + \gamma^{k-1-t}\big(r_{k-1} + \gamma \hat{V}(s_k) - \hat{V}(s_{k-1})\big) \nonumber \\
+&= r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + \dots + \gamma^{k-1-t} r_{k-1} - \hat{V}(s_t) \nonumber \\
+&= G_t - \hat{V}(s_t).
+\end{align}
+\end{itemize}
+The backward-view of the $n$-step bootstrapping can be used in practice instead of the forward-view? Are the two methods equivalent?
+\begin{boxtheorem}{Forward and Backward View Equivalence}{}
+    For any state $s$, when $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the total sum of corrections calculated over an entire episode (from $t=0$ to $k-1$) is identical in the two methods (for online updates, the equivalence holds approximately for small $\alpha$): 
+    \begin{equation}
+    \sum_{t=0}^{k-1} \alpha \delta_t E_t(s) = \sum_{t=0}^{k-1} \alpha \big(G_t^\lambda - \hat V(s_t)\big) I(s_t = s)\end{equation}\begin{itemize}
+        \item left member: At each step $t$, the local TD error $\delta_t$ is multiplied by the eligibility trace $E_t(s)$ and accumulated.
+        \item right member: Every time the state $s$ is visited (condition verified by the indicator function $I(s_t = s)$), the difference between the theoretical return $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
+    \end{itemize}
+\end{boxtheorem}
+\noindent\textit{Proof}:\begin{align}
+&\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) I(s_t = s)\\ 
+=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right) + \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
+=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \sum_{m=t}^{t+n-1} \gamma^{m-t} \delta_m + \lambda^{k-t-1} \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \right] \\
+=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ (1 - \lambda) \sum_{n=m-t+1}^{k-t-1} \lambda^{n-1} + \lambda^{k-t-1} \right] \\
+=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ \left( \lambda^{m-t} - \lambda^{k-t-1} \right) + \lambda^{k-t-1} \right] \\
+=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m 
+= \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} I(s_t = s) \\
+=\alpha & \sum_{m=0}^{k-1} \delta_m E_m(s) 
+= \sum_{t=0}^{k-1} \alpha \delta_t E_t(s)
+\end{align}
+\hfill$\blacksquare$\bigskip
+
+\noindent Algorithm \ref{alg:SARSA_lambda} reports the procedure of the SARSA algorithm modified with the backward-view of the $\lambda$-return  procedure.
+\begin{algorithm}[H]
+\caption{SARSA($\lambda$)}\label{alg:SARSA_lambda}
+\begin{algorithmic}[1]
+    \State initialize $\hat{Q}(s,a)$ for each state-action pair arbitrarily. Let $\hat{Q}(s^*,a)=0$ for all $a\in A$ if $s^*$ is a terminal state.
+    \ForAll{episodes}
+    \State initialize $E(s,a)=0$ for each state-action pair
+    \State choose an initial state $s$
+    \State select an action $a$ for $s$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \While{$s$ is not a terminal state}
+    \State perform $a$ on $s$ and observe $r=R(s,a)$ and the next state $s'$
+    \State choose the next action $a'$ for $s'$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \State $\delta \leftarrow r + \gamma \hat{Q}(s',a') - \hat{Q}(s,a)$
+    \State $E(s,a) \leftarrow E(s,a) + 1$
+    \ForAll{state-action pairs $(\tilde{s},\tilde{a})$}
+    \State $\hat{Q}(\tilde{s},\tilde{a}) \leftarrow \hat{Q}(\tilde{s},\tilde{a}) + \alpha \delta E(\tilde{s},\tilde{a})$
+    \State $E(\tilde{s},\tilde{a}) \leftarrow \gamma\lambda E(\tilde{s},\tilde{a})$
+    \EndFor
+    \State $s\leftarrow s'$
+    \State $a\leftarrow a'$
+    \EndWhile
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/sarsa.png}
+\end{figure}
+\section{Expected Updates}
+Temporal difference and Monte Carlo methods differ in the ``depth'' of the trajectory considered for the update; instead of going deeper, we can go ``wider''. This method is called \textbf{Expected Updates}. It is computationally heavier and \textit{requires} knowledge of the policy distribution $\pi(a\mid s)$. It is an extension of $n$-step bootstrapping for the state-action value function: at the last step, instead of using the previous value of $\hat Q$ for a single sampled action, we consider the expected value over all actions. The standard bootstrapped target is:
+\begin{equation}
+y_{t:t+n}=r_t+\gamma r_{t+1}+\dots+\gamma^{n-1}r_{t+n-1}+\gamma^n\hat Q(s_{t+n},a_{t+n}),
+\end{equation}
+while the target with \textbf{expected updates} is:
+\begin{equation}
+\boxed{
+y_{t:t+n}=r_t+\gamma r_{t+1}+\dots+\gamma^{n-1}r_{t+n-1}+\gamma^n\sum_{a\in A}\pi(a\mid s_{t+n}) \hat Q(s_{t+n},a),}
+\end{equation}
+where $\hat Q(s_T, a) = 0$ if the episode terminates at step $T \le t+n$ (so the target truncates at $T$).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/nstep_expected_sarsa.eps}
+    \caption{$n$-step expected SARSA.}
+\end{figure}
+In $n$-step expected SARSA, all intermediate transitions are sampled and the expectation is taken only at the last step. Conversely, the \textbf{Tree Backup} algorithm takes an expectation over all actions at every step along the trajectory: the sampled action $a_{t+1}$ is used only to continue the path, while the remaining actions are weighted by their policy probabilities. Its recursive $n$-step target is defined as:
+\begin{equation}
+y_{t:t+n} = r_t + \gamma \sum_{a \neq a_{t+1}} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) + \gamma \pi(a_{t+1} \mid s_{t+1})\, y_{t+1:t+n},
+\end{equation}
+with base case
+\[
+y_{t:t+1} = r_t + \gamma \sum_{a \in A} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a),
+\]
+and terminal boundary $y_{T-1:T+n-1} = r_{T-1}$ when $s_T$ is a terminal state.
+
+To unify full sampling ($n$-step SARSA), pure expectation (Tree Backup), and hybrid approaches ($n$-step expected SARSA), we can introduce a parameter $\sigma_t \in [0, 1]$ controlling the degree of sampling at each timestep ($\sigma_t = 1$ for full sampling, $\sigma_t = 0$ for full expectation). The resulting \textbf{$Q(\sigma)$} algorithm uses the per-step TD error (for 1-step updates, or as the building block of the $n$-step target):
+\begin{equation}
+\delta_t = r_t + \gamma \left( \sigma_{t+1} \hat{Q}(s_{t+1}, a_{t+1}) + (1 - \sigma_{t+1}) \sum_{a \in A} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) \right) - \hat{Q}(s_t, a_t),
+\end{equation}
+and defines the recursive (on-policy) $n$-step target as:
+\begin{equation}
+y_{t:t+n} = r_t + \gamma \sum_{a \neq a_{t+1}} (1-\sigma_{t+1})\pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) + \gamma \Big(\sigma_{t+1} + (1-\sigma_{t+1})\pi(a_{t+1} \mid s_{t+1})\Big)\, y_{t+1:t+n},
+\end{equation}
+with base case $y_{t:t+1} = r_t + \gamma \left( \sigma_{t+1} \hat{Q}(s_{t+1}, a_{t+1}) + (1 - \sigma_{t+1}) \sum_{a \in A} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) \right)$ (and $y_{T-1:T+n-1} = r_{T-1}$ at a terminal state $s_T$).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/nstep_tree_backup.eps}
+\end{figure}
+\section{Linear Value Function Approximation}   
+\subsection{Feature Vector}
+As already mentioned, if the state space is continuous or too large, a tabular representation of the functions $V$ and $Q$ is infeasible, and it is necessary to use a function approximator. Furthermore, each row of the table is completely independent of the others. If the agent learns that a state is dangerous, it does not transfer this knowledge to a nearly identical state. \bigskip 
+
+\noindent In this section we will focus on function approximators that are linear in the weights, i.e.:$$
+    \hat Q(s,a;\mathbf w)=\mathbf w^\top\boldsymbol{\phi}(s,a)=\sum_i w_i\phi_i(s,a).
+$$
+The approximator uses a set of \textbf{features} $\boldsymbol{\phi}(s,a)$, which are nonlinear functions of the current state (or state-action pair) that define its representation.
+\begin{quotation}
+    \textbf{Example}: In Tetris, the state is given by the configuration of the blocks on the grid; a useful feature can be the number of holes in the grid, or the height of the highest block.
+\end{quotation}
+The design choice lies in defining a set of features that coherently describe the state of the system.\bigskip
+
+
+Let's take as an example a continuous system, a simple pendulum; its state is given by the angular position $\theta$ and velocity $\omega$:\begin{equation}
+    \mathbf x  = \begin{pmatrix}
+        \theta\\\omega
+    \end{pmatrix}.
+\end{equation}
+Notice how we are denoting the state by $\mathbf x$ and not $s$ as usual (usually $\mathbf x$ is preferred for continuous systems, while $s$ is used for discrete state-space systems).
+
+One common choice of features is called \textbf{tile coding}; we divide the state space of the system into a grid of $n\times n$ cells, for a total of $n^2$ cells:
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/tile_coding.eps} 
+\end{figure}
+The state space of the pendulum is $SO(2)\times \R$, but it is useful to represent it as $[0,2\pi)\times [\omega_{\min},\omega_{\max}]$ (bounding $\omega$ to a finite interval for discretization). Clearly, if the state space is $d$-dimensional, to discretize it in a grid we divide it into $n^d$ hypercubes.
+
+For the pendulum there will be a feature for each cell, hence $n^2$ features. The feature $\phi_i$ associated with the $i$-th cell is $1$ if the state is contained in that cell and $0$ otherwise; hence, for each state, all features will be zero except for one:\begin{equation}
+    \phi_i(\mathbf x )=\begin{cases}
+        1&\text{if }\mathbf x\text{ is in the $i$-th cell}\\
+        0&\text{otherwise.}
+    \end{cases}
+\end{equation}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/tile_coding2.eps} 
+    \caption{Example with $n=2$, 4 cells in total$\implies$4-dimensional feature vector.}
+\end{figure}
+This is a binary encoding. If $n$ is small, very different states will be mapped to the same feature vector; increasing $n$ causes the number of features to grow quadratically.
+A way to increase the ``resolution'' of the discretization without increasing $n$ is to use two different grids, skewed and overlapped, as shown in Figure \ref{overlapped_grids}. A generalization of tile coding is \textbf{coarse coding}, where instead of using squares/cubes as cells, circles/spheres are used, as shown in Figure \ref{coarse_grid}.
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/tile_coding3.eps}
+        \caption{Overlapped grids for the pendulum.}
+        \label{overlapped_grids}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/coarse.png}
+        \caption{Coarse coding}
+        \label{coarse_grid}
+    \end{minipage}
+\end{figure}
+In coarse coding, the circles/spheres (called \textbf{receptive fields}) can have different shapes (becoming ellipsoids) and sizes, and they affect both training and generalization:
+% Effect on generalization
+\begin{itemize}
+    \item \textbf{Narrow generalization:} Small receptive fields restrict weight updates to a tight neighborhood around the visited state, enabling high local precision at the cost of requiring more samples to cover the state space.
+    \item \textbf{Broad generalization:} Large receptive fields propagate updates across a wide region of the state space, accelerating initial learning while smoothing out fine-grained variations.
+    \item \textbf{Asymmetric generalization:} Elongated receptive fields generalize more strongly along specific state dimensions than others, which is useful when state variables differ in scale or sensitivity.
+\end{itemize}
+\begin{itemize}
+    \item \textbf{Early training:} Feature width strongly impacts initial learning speed; broad features rapidly capture the coarse shape of the target function from few samples, whereas narrow features produce jagged estimates confined to visited states.
+    \item \textbf{Asymptotic performance:} Given sufficient training samples, feature width has little effect on final approximation accuracy, as ultimate resolution is governed by the total number and density of overlapping features rather than their individual size.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/coarse_2.png}
+\end{figure}
+Let's switch back to the notation $s$ for the states instead of $\mathbf x$.
+\textbf{Radial Basis Functions (RBF)} are the natural extension of Coarse Coding to the continuous case: instead of using binary features (0 or 1) with hard edges, each feature $\phi_i(s)$ takes continuous values in the interval $(0, 1]$, measuring how close the current state $s$ is to a specific prototype state $ c_i$.\begin{equation}
+    \phi_i(s)=\exp\left(
+        \frac{-\|s-c_i\|^2}{2\sigma_i^2}
+    \right)
+\end{equation}
+So the feature associated with the state $c_i$ will be higher for states $s$ that are closer to $c_i$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/RBF.png}
+\end{figure}
+\subsection{Value Function Approximators}
+Now that we have defined how a feature vector $\boldsymbol{\phi}(s)$ may be constructed, we discuss the actual approximator, which depends on a set of weights $\mathbf w$:\begin{align}
+    &V(s)\approx \hat V(s;\mathbf w)\\
+    &Q(s,a)\approx \hat Q(s,a;\mathbf w).
+\end{align}
+These approximators can be a linear function of $\mathbf w$, a neural network, a decision tree or a $K$-nearest neighbors model. 
+
+Consider the value function: after defining the structure $\hat V(s;\mathbf w)$ and given a dataset $\mathcal D=\{(s_i,y_i)\}_{i=1}^n$, we want to find the weights that minimize the mean squared error:\begin{equation}
+    J(\mathbf w)=\sum_{i=1}^n d(s_i)\left(
+        y_i-\hat V(s_i;\mathbf w)
+    \right)^2
+\end{equation}
+where $d(s)$ is a distribution over the states. Similarly, for the function $Q$, given $\mathcal D=\{(s_i,a_i,y_i)\}_{i=1}^n$:
+    \begin{equation}\label{MSE}
+    J(\mathbf w)=\sum_{i=1}^n d(s_i,a_i)\left(
+        y_i-\hat Q(s_i,a_i;\mathbf w)
+    \right)^2
+\end{equation}
+we seek $\mathbf w^*$ such that $J(\mathbf w^*)\le J(\mathbf w)$ for all $\mathbf w$. This is a \textit{supervised learning} problem, and a sub-optimal solution can be found iteratively with gradient descent:\begin{equation}
+    \mathbf w_{t+1}=\mathbf w_t-\alpha\nabla_{\mathbf w}J(\mathbf w_t)
+\end{equation}
+with $\alpha$ being a step size.
+\begin{boxobservation}{}{}
+    The mean squared error in Equation \eqref{MSE} is considered over a set of samples. During online training, the error is considered only on one sample, i.e. the current state-action pair $(s_t,a_t)$, with the label sampled as seen in previous sections.
+\end{boxobservation}
+Since our $J$ is the mean squared error, the explicit expression of the gradient step when we are in state $s_t$ and have chosen action $a_t$ is\begin{equation}
+    \mathbf w_{t+1}= \mathbf w_t+\alpha\left(
+        y_t-\hat Q(s_t,a_t;\mathbf w_t)
+    \right)\nabla_{\mathbf w}\hat Q(s_t,a_t;\mathbf w_t).
+\end{equation}
+Here $y_t$ is the target label; since the true value is not available, it is estimated via the $\lambda$-return (backward view with eligibility traces), $n$-step bootstrapping, or the total cumulative discounted reward up to the end of the episode as in the Monte-Carlo method (as seen in the previous sections).\bigskip 
+
+Now let's see in detail the expression of $\hat Q$. A linear function approximator is a linear combination of weights and features; we represent the feature vector as:\begin{equation}
+   \boldsymbol{\phi}(s,a)=\begin{pmatrix}
+    \phi_1(s,a)\\\vdots\\\phi_n(s,a)
+   \end{pmatrix}.
+\end{equation}
+The parametric $\hat Q$ is\begin{equation}
+    \hat Q(s,a;\mathbf w)=\mathbf w^\top\boldsymbol{\phi}(s,a),
+\end{equation}
+and the error function at time $t$ with the current set of weights $\mathbf w_t$, being in $s_t$ and having chosen action $a_t$, is\begin{equation}
+   \boxed{J(\mathbf w_t)=\frac{1}{2}\left(
+        y_t-\mathbf w_t^\top\boldsymbol{\phi}(s_t,a_t)
+    \right)^2}.
+\end{equation}
+The gradient step is\begin{equation}\label{gradient_step}
+    \boxed{\mathbf w_{t+1}=\mathbf w_t+\alpha\left(
+        y_t-\mathbf w_t^\top\boldsymbol{\phi}(s_t,a_t)
+    \right)\boldsymbol{\phi}(s_t,a_t)}.
+\end{equation}
+\textbf{Note}: In Equation \eqref{gradient_step} there is a plus sign $(+)$. Gradient Descent minimizes a cost function $J(\mathbf w)$ by moving in the direction opposite to the gradient, so the general rule has a minus sign; the $+$ in the specific formula for a linear approximator is the result of algebraic steps, and it does not mean that we are moving in the direction that maximizes $J$. As already mentioned, we recall that\begin{itemize}
+    \item for the Monte-Carlo method, $y_t$ is the cumulative return $G_t$,
+    \item for $TD(0)$, $y_t$ is $r_t+\gamma\hat Q(s_{t+1},\cdot;\mathbf w)$ (the specific action depends on whether we are using Q-Learning or SARSA),
+    \item etc. for the other methods like $TD(\lambda)$.
+\end{itemize}
+\subsection{Batch Methods}
+The incremental gradient descent method updates the weights by using one single sample state-action-return $(s_t,a_t,y_t)$. It is simple to implement, but \textit{batch methods} seek to find the best fitting function over multiple samples, like in supervised learning. Here we use the original definition of the mean squared error over a set of samples:
+\begin{equation}
+    J(\mathbf w)=\sum_{i=1}^N \left(
+        y_i-\hat Q(s_i,a_i;\mathbf w)
+    \right)^2.
+\end{equation}
+So a dataset is needed; in practice, stochastic gradient descent is used: we take a random subset of the samples on which we compute $J$. As we know, the $\mathbf w^*$ that minimizes $J$ for a linear approximator can be found in closed form. Given a dataset $\mathcal D=\{(s_i,a_i,y_i)\}_{i=1}^N$, let\begin{equation}
+    \Phi=\begin{pmatrix}
+        \phi_1(s_1,a_1)&\phi_2(s_1,a_1)&\dots & \phi_n(s_1,a_1)\\
+        \phi_1(s_2,a_2)&\phi_2(s_2,a_2)&\dots & \phi_n(s_2,a_2)\\
+        \vdots&\vdots&\ddots&\vdots\\ 
+        \phi_1(s_N,a_N)&\phi_2(s_N,a_N)&\dots & \phi_n(s_N,a_N)
+    \end{pmatrix}\in \R^{N\times n}.
+\end{equation}
+Notice that $n$ is the number of features while $N$ is the number of samples. Let \begin{equation}
+    \mathbf y = \begin{pmatrix}
+        y_1\\\vdots\\y_N
+    \end{pmatrix}\in\R^N
+\end{equation}
+be the labels; the optimal value for $\mathbf w$ is\begin{equation}
+    \boxed{\mathbf w^*=
+    (\Phi^\top\Phi)^{-1}\Phi^\top\mathbf y
+    }
+\end{equation}
+$\Phi^\# = (\Phi^\top \Phi)^{-1} \Phi^\top$ is the left pseudo-inverse of $\Phi$ (for full column-rank matrices); as known from robotics, it provides the exact least-squares solution to an overdetermined linear system by minimizing a convex quadratic objective.
+\section{Off-Policy Training}
+We mainly talked about \textit{On-Policy} methods (like SARSA), which, during exploration, update the estimate of $Q$ with each new explored state. Off-Policy methods, on the other hand, use generated trajectories to update the estimate: they first create a dataset and then solve an error minimization problem on it:\begin{quote}
+    An example could be to use a particularly exploratory policy to obtain state-action-label samples, and then fit a function on these samples.
+\end{quote}
+Off-Policy methods have particular advantages:\begin{itemize}
+    \item Observational learning: You can train the agent from demonstrations collected from humans, pre-existing controllers, or other agents. \item Experience Replay: $(s_t, a_t, r_{t+1}, s_{t+1})$ transitions can be saved in a replay buffer and resampled multiple times to update the target policy, greatly increasing data efficiency. \item Exploration decoupled from optimality: The agent can follow a highly exploratory behavior policy without contaminating the estimate of the value of the greedy optimal policy. \item Multi-policy learning in parallel: From a single stream of experience generated by $\mu$, the agent can simultaneously update multiple target policies $\pi_1, \pi_2, \dots$ associated with different tasks or objectives.
+\end{itemize}
+\subsection{Importance Sampling}
+We recall a probability result.
+\begin{boxproposition}{Importance Sampling Identity}{}
+    Let $X$ be a discrete random variable taking values in a countable support $\mathcal{X}$, and let $f: \mathcal{X} \to \mathbb{R}$ be a real-valued function. Let $P$ and $Q$ be two probability distributions over $\mathcal{X}$ such that $Q(x) > 0$ whenever $P(x) > 0$ (i.e., $P$ is absolutely continuous with respect to $Q$). Then:
+    \begin{align}
+        \VA_{X \sim P}[f(X)] &= \sum_{x \in \mathcal{X}} P(x)f(x) \\
+        &= \sum_{x \in \mathcal{X}} Q(x)\frac{P(x)}{Q(x)}f(x) \\
+        &= \VA_{X \sim Q}\left[\frac{P(X)}{Q(X)}f(X)\right].
+    \end{align}
+\end{boxproposition}
+When we fit our function $\hat Q$ over a dataset $\mathcal D$, it is essential that the samples used during training come from the same distribution as the state-action pairs whose value we will have to estimate. If we train the function on a certain distribution of states and then use it to evaluate others from a different distribution, its predictions will be unreliable.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/distribution_change.eps}
+\end{figure}
+In off-policy Reinforcement Learning, Importance Sampling is applied to correct the mismatch between the distribution of the trajectories generated by the behavior policy ($\mu$, used for sampling) and that of the target policy ($\pi$) that we actually want to evaluate.
+
+Consider the \textbf{Monte-Carlo method}: we assume that, using a behavior policy $\mu$, we have obtained an observed return $G_t$, but we want to estimate the expected value for another policy $\pi$. Since the return $G_t$ depends on the entire sequence of actions chosen from time $t$ until the end of the episode, to correct the distribution of the entire trajectory one must multiply the individual probability ratios step by step (the so-called importance sampling ratio $\rho_{t:T}$):\begin{equation}
+    G_t^{\pi/\mu} =
+     \frac{\pi(a_t \mid s_t)}{\mu(a_t \mid s_t)}\dots\frac{\pi(a_T \mid s_T)}{\mu(a_T \mid s_T)}G_t
+    =\underbrace{\left( \prod_{k=t}^{T} \frac{\pi(a_k \mid s_k)}{\mu(a_k \mid s_k)} \right)}_{\rho_{t:T}} G_t.
+\end{equation}
+There are two main limitations to this approach:\begin{itemize}
+    \item Very high variance: Multiplying dozens or hundreds of ratios throughout an entire episode causes the product to fluctuate enormously (a few steps in which $\pi(a_k\mid s_k) > \mu(a_k\mid s_k)$ are enough to make the weight explode, or vice versa).
+    \item Data waste with deterministic target policies: If $\pi$ is greedy (deterministic), it assigns probability $1$ to only one action and $0$ to all others. As soon as $\mu$ performs even a single exploratory action different from the one that $\pi$ would choose, the factor $\pi(a_k \mid s_k) = 0$ resets the entire product $G_t^{\pi/\mu}$, making the entire collected episode unusable.
+\end{itemize}
+Now consider the \textbf{temporal difference} method, in the specific case where we are approximating the value function $V(s)$: we use importance sampling to weight the TD target by multiplying it by $\rho_t$:\begin{equation}
+    \underbrace{\frac{\pi(a_t \mid s_t)}{\mu(a_t \mid s_t)}}_{\rho_t}\left(r_{t+1}+\gamma\hat V(s_{t+1})\right).
+\end{equation}
+This drastically reduces the variance compared to Monte Carlo, because in each update only one probability ratio occurs instead of a product of dozens of factors. What if we are approximating the state-action value $Q$? In such a case, \textbf{we don't need} to multiply by $\rho_t$:\begin{itemize}
+    \item $V$-function: The expression for $V^\pi(s)$ is\begin{equation}
+        V^\pi(s) = \mathbb{E}_{a_t \sim \pi(\cdot \mid s),\; s_{t+1} \sim P(\cdot \mid s, a_t)} \Big[ r_{t+1} + \gamma V^\pi(s_{t+1}) \Big].
+    \end{equation}
+    Here, the expected value averages over two things:\begin{enumerate}
+        \item which action $a_t$ is chosen by the policy $\pi$,
+        \item which next state $s_{t+1}$ we end up in (according to the transition function).
+    \end{enumerate}
+    If the action $a_t$ is chosen by the behavior policy $\mu$ instead of $\pi$, the average over $a_t$ is distorted. To correct it, you have to multiply by $\rho_t = \frac{\pi(a_t \mid s_t)}{\mu(a_t \mid s_t)}$.
+    \item $Q$-function: Here,\begin{equation}
+        Q^*(s, a) = \mathbb{E}_{s_{t+1} \sim P(\cdot \mid s, a)} \Big[ r_{t+1} + \gamma \max_{a'} Q^*(s_{t+1}, a') \Big],
+    \end{equation}
+    $a_t$ is no longer there, because $a$ is already a fixed argument of the function. Once the state $s$ and the action $a$ have been fixed, the only random thing that remains in the step $(s, a) \to (r_{t+1}, s_{t+1})$ is the dynamics of the environment $P$, which is identical whether it was $\pi$ or $\mu$ that pressed the button.
+\end{itemize}
+\subsection{Replay Buffer}
+In off-policy it is possible to save the past transitions $(s_t, a_t, r_{t+1}, s_{t+1})$ in a memory (the replay buffer) and extract random mini-batches during training. In Deep RL (as in DQN), Experience Replay is fundamental not only to save interactions with the environment, but also to break the temporal correlation between consecutive samples, stabilizing the training of neural networks.
+
+The \textbf{replay buffer} is a set of previous trajectories saved; it stores previous transitions experienced by the agent, later used for training. This provides an efficient use of previous experience, and provides better convergence for function approximators.
+To approximate $Q$, the replay buffer is the dataset:\begin{equation}
+    \mathcal D= \{(s_1,a_1,Q_1^\pi),
+    (s_2,a_2,Q_2^\pi),\dots,
+     (s_n,a_n,Q_n^\pi)\}
+\end{equation}
+notice that we are using $Q_i^\pi$ for the labels instead of $y_i$. In the \textit{stochastic gradient descent}, at each iteration a sample from $\mathcal D$ is extracted randomly, and used to update the weights of the approximator:\begin{align}
+&(s_i,a_i,Q_i^\pi)\sim\mathcal D\\
+&\Delta\mathbf w_t = \alpha\left(
+    Q^\pi_i-\hat Q(s_i,a_i;\mathbf w_t)
+\right)\nabla_{\mathbf w}\hat Q(s_i,a_i;\mathbf w_t)\\
+&\mathbf w_{t+1}=\mathbf w_t+\Delta\mathbf w_t.
+\end{align}
+\section{Deep Q-Network}
+Let's summarize what we have seen until now:\begin{itemize}
+    \item When the state space is continuous or too large, we cannot compute the value function directly.
+    \item What we do is define function approximators, which are parametrized by a set of weights $\mathbf w$.
+    \item We solve an optimization problem, trying to find the best set of weights.
+    \item This can be done online, while the agent explores the state space, or offline, using acquired data (replay buffer).
+    \item A good choice of approximators are functions that are linear in the weights.
+\end{itemize}
+\subsection{Neural Networks}
+One of the most common choices for nonlinear approximators are \textbf{deep neural networks}. A neural network consists of a composition of multiple layers, combining linear and nonlinear transformations. The weights can be optimized since we can propagate the errors with the chain rule. Why should one prefer a deep neural network to a linear approximator?
+\begin{itemize}
+    \item \textbf{Distributed representations:} Deep Neural Networks (DNNs) learn distributed representations rather than relying on local representations (such as kernels in SVMs, tile coding, or RBFs), enabling better generalization across high-dimensional state spaces without manual feature engineering.
+    \item \textbf{Universal function approximators:} Given sufficient capacity, neural networks can approximate any continuous function to arbitrary accuracy.
+    \item \textbf{Parameter efficiency:} Deep architectures can potentially require exponentially fewer nodes and parameters than shallow networks to represent the same complex function.
+    \item \textbf{End-to-end optimization:} Network parameters can be learned directly from data using Stochastic Gradient Descent (SGD) and backpropagation.
+\end{itemize}
+Convolutional neural networks are very popular in reinforcement learning; the reasons are:\begin{itemize}
+    \item The same weights and bias are used for each of the hidden neurons.
+    \item All the neurons in the first hidden layer detect exactly the same feature, just at different locations in the input image.
+\end{itemize}
+The agent that tries to learn a policy for Atari games uses as state $s$ directly the pixels of the screen (more precisely, a stack of the screen pixels of the last four frames), processed through a convolutional neural network, producing an estimation of $Q(s,a)$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/CNN.png}
+\end{figure}
+For example, the deep neural network can take this stack as input, and produce $k$ real numbers as output, each output being the estimated state-action value function for each of the $k$ actions.\bigskip
+
+To stabilize Q-learning with deep neural networks, Deep Q-Networks (DQN) combine two core mechanisms:
+\begin{itemize}
+    \item \textbf{Experience Replay:} Transition tuples $(s_t, a_t, r_{t+1}, s_{t+1})$ collected via an $\epsilon$-greedy policy are stored in a replay buffer. During training, random mini-batches $(s, a, r, s')$ are uniformly sampled to break temporal correlations between consecutive steps and reuse past experience.
+    \item \textbf{Target Network:} To prevent oscillations from a shifting target, the update target \[y = r + \gamma \max_{a'} Q(s', a'; \mathbf w^-)\] is computed using a separate target network with frozen parameters $\mathbf w^-$. While the online policy network $Q(s, a;\mathbf  w)$ is updated at every step to minimize $\frac{1}{2}\big(y - Q(s, a;\mathbf w)\big)^2$, the target weights are only periodically synchronized ($\mathbf w^- \leftarrow \mathbf w$).
+\end{itemize}
+
+The training procedure is explained in detail in Algorithm \ref{alg:DQN}.
+
+\begin{algorithm}[H]
+\caption{Deep Q-Network (DQN)}\label{alg:DQN}
+\begin{algorithmic}[1]
+    \State \textbf{Input:} target update frequency $C$, learning rate $\alpha$, replay buffer $\mathcal{D} = \emptyset$
+    \State Initialize online network weights $\mathbf{w}$, target network weights $\mathbf{w}^- = \mathbf{w}$, step counter $t = 0$
+    \State Observe initial state $s_0$
+    \Loop
+        \State Sample action $a_t$ using an $\epsilon$-greedy policy derived from $Q(s_t, a; \mathbf{w})$
+        \State Execute $a_t$, observe reward $r_{t+1}$ and next state $s_{t+1}$
+        \State Store transition $(s_t, a_t, r_{t+1}, s_{t+1})$ in replay buffer $\mathcal{D}$
+        \State Sample a random mini-batch of transitions $(s_i, a_i, r_{i+1}, s_{i+1})$ from $\mathcal{D}$
+        \For{each transition $(s_i, a_i, r_{i+1}, s_{i+1})$ in mini-batch}
+            \If{episode terminated at step $i+1$}
+                \State $y_i = r_{i+1}$
+            \Else
+                \State $y_i = r_{i+1} + \gamma \max_{a'} Q(s_{i+1}, a'; \mathbf{w}^-)$
+            \EndIf
+            \State Perform gradient descent step on $\frac{1}{2}\big(y_i - Q(s_i, a_i; \mathbf{w})\big)^2$:
+            \[
+                \mathbf{w} \leftarrow \mathbf{w} + \alpha \big(y_i - Q(s_i, a_i; \mathbf{w})\big) \nabla_{\mathbf{w}} Q(s_i, a_i; \mathbf{w})
+            \]
+        \EndFor
+        \State $t \leftarrow t + 1$
+        \If{$t \bmod C = 0$}
+            \State $\mathbf{w}^- \leftarrow \mathbf{w}$
+        \EndIf
+    \EndLoop
+\end{algorithmic}
+\end{algorithm}
+\subsection{Double Deep Q-Learning}
+In Q-learning, both greedy (or $\epsilon$-greedy) action selection and the TD target update involve a maximization step over estimated $Q$-values. When the values of $Q$ are estimated from noisy samples, this can lead to a \textbf{positive bias} (overestimation). Consider the following \textit{example}:\begin{itemize}
+    \item Suppose we are in a state $s$ in which all available actions have the same true expected value of zero: $Q^*(s, a) = 0$ for each $a$.
+    \item During learning, the estimates $\hat{Q}(s, a)$ are affected by statistical uncertainty: some will be slightly negative and others slightly positive around zero.
+    \item While the maximum of the true values is $0$, the maximum of the estimates $\max_a \hat{Q}(s, a)$ will pick up the action that received the highest positive estimate due to pure statistical noise, thus resulting in $\max_a \hat{Q}(s, a) > 0$.
+\end{itemize}
+In formal terms, the expected value of the maximum is greater than or equal to the maximum of the expected values: \begin{equation}
+    \VA[\max_a \hat{Q}(s,a)] \ge \max_a \VA[\hat{Q}(s,a)].
+\end{equation}
+The problem arises from the fact that the same estimate (based on the same samples) is used both to choose which is the best action ($\arg\max_a \hat{Q}$) and to evaluate its value. To eliminate this bias, the two operations are decoupled by maintaining two independent estimates, $\hat Q_1$ and $\hat Q_2$, trained on different subsets of the experience:\begin{itemize}
+    \item \textbf{Action selection}: We use the first estimate $\hat Q_1$ to select the action: $a^* = \arg\max_a\hat Q_1(s', a)$.
+    \item \textbf{Action evaluation}: We use the second estimate $\hat{Q}_2$ to evaluate that action in the target: \begin{equation}
+        y=r+\gamma \hat{Q}_2(s',\arg\max_a\hat{Q}_1(s', a)).
+    \end{equation}
+     Since $\hat Q_2$ has statistical errors independent of $\hat Q_1$, on average it will not overestimate the value of $a^*$: \[\VA[\hat Q_2(s', a^*) \mid a^*] = Q^*(s', a^*).\]
+     \item At each step (or episode), only one of the two estimates is randomly updated (with probability $50\%$), exchanging the roles of $\hat Q_1$ and $\hat Q_2$.
+\end{itemize}
+This method is called \textbf{Double Q-Learning}, and it is described in detail in Algorithm \ref{alg:DQL}.
+\begin{algorithm}[H]
+\caption{Double Q-Learning}\label{alg:DQL}
+\begin{algorithmic}[1]
+    \State \textbf{Input:} step size $\alpha \in (0, 1]$, discount factor $\gamma \in [0, 1)$, small $\epsilon > 0$
+    \State Initialize $\hat{Q}_1(s, a)$ and $\hat{Q}_2(s, a)$ for all $s \in S, a \in A$, such that $\hat{Q}_1(\text{terminal}, \cdot) = \hat{Q}_2(\text{terminal}, \cdot) = 0$
+    \For{each episode}
+        \State Initialize state $s$
+        \Repeat
+            \State Choose action $a$ in state $s$ using an $\epsilon$-greedy policy derived from $\hat{Q}_1(s, \cdot) + \hat{Q}_2(s, \cdot)$
+            \State Execute $a$, observe reward $r$ and next state $s'$
+            \If{with probability $0.5$}
+                \State $\hat{Q}_1(s, a) \leftarrow \hat{Q}_1(s, a) + \alpha \Big( r + \gamma \hat{Q}_2\big(s', \arg\max_{a'} \hat{Q}_1(s', a')\big) - \hat{Q}_1(s, a) \Big)$
+            \Else
+                \State $\hat{Q}_2(s, a) \leftarrow \hat{Q}_2(s, a) + \alpha \Big( r + \gamma \hat{Q}_1\big(s', \arg\max_{a'} \hat{Q}_2(s', a')\big) - \hat{Q}_2(s, a) \Big)$
+            \EndIf
+            \State $s \leftarrow s'$
+        \Until{$s$ is terminal}
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+It introduces a computational compromise: maintaining two value functions doubles the memory occupation (two tables or two networks), but leaves the computational cost per single step practically unchanged, since at each iteration only one of the two estimates is updated.\bigskip
+
+It easy straightforward to extend deep Q-learning to DQN, defining \textbf{Double Deep Q-Network (DDQN)}, recall that in deep Q-network there are two set of weights, $\mathbf w$ and $\mathbf w^-$, these two define the two estimation of $Q$ that are used in double Q-learning, the update of the weights is given by:\begin{equation}
+   \boxed{\Delta \mathbf{w} = \alpha \Big( r + \gamma \overbrace{\hat{Q}\big( s', \underbrace{\arg\max_{a'} \hat{Q}(s', a'; \mathbf{w})}_{\text{Action selection: } \mathbf{w}}; \mathbf{w}^- \big)}^{\text{Action evaluation: } \mathbf{w}^-} - \hat{Q}(s, a; \mathbf{w}) \Big) \nabla_{\mathbf{w}} \hat{Q}(s, a; \mathbf{w})}.
+\end{equation}
+\subsection{Prioritized Experience Replay}
+In classical DQN, all transitions in the buffer have the same probability of being extracted. However, some transitions are much more informative than others (e.g. rare states or events where the network's prediction was completely wrong). Prioritized Experience Replay (PER) proposes to more frequently sample transitions from which the agent can learn the most, measuring this potential via the magnitude of their TD (Temporal-Difference) error:\begin{equation}
+    \vert{}\delta_i\vert{} = \left\vert{} r_{i+1} + \gamma \max_{a'} \hat{Q}(s_{i+1}, a'; \mathbf{w}^-) - \hat{Q}(s_i, a_i; \mathbf{w}) \right\vert{}.
+\end{equation}
+This approach has two problems:\begin{itemize}
+    \item \textbf{Loss of diversity}: Transitions that have a low TD error on the first pass are at risk of never being resampled again (even when the network weights change and those transitions would become useful); furthermore, in stochastic environments, a single noisy outlier with very high TD error would be continuously replayed, leading to overfitting. To overcome this, a stochastic prioritization is used, which guarantees a non-zero probability even for transitions with low error by interpolating between uniform sampling and greedy sampling; the probability of extracting sample $i$ is:
+    $$P(i) = \frac{p_i^{\alpha_{\text{per}}}}{\sum_k p_k^{\alpha_{\text{per}}}}$$where the priority $p_i$ can be proportional to the error ($p_i = \vert{}\delta_i\vert{} + \epsilon$, with $\epsilon > 0$ small to avoid zero probability) or based on the rank ($p_i = \frac{1}{\text{rank}(i)}$), and $\alpha_{\text{per}} \in [0, 1]$ controls how much priority to apply ($\alpha_{\text{per}} = 0$ corresponds to the uniform case).
+    \item \textbf{Bias}: Stochastic gradient descent assumes that samples are drawn according to the same distribution with which they were generated; altering the sampling probabilities from uniform to $P(i)$ changes the expected value of the updates and introduces a bias in the convergence. As a solution, we correct the updates by multiplying the gradient of each transition by an Importance Sampling weight:$$\omega_i = \left( \frac{1}{N} \cdot \frac{1}{P(i)} \right)^\beta$$
+    where $N$ is the size of the replay buffer and $\beta \in [0, 1]$ is typically grown linearly towards $1$ during training (since bias correction is crucial especially in the final convergence phase); in practice, these weights are normalized by $\max_k \omega_k$ for stability.
+\end{itemize}
+The detailed procedure of DDQN with PER is described in Algorithm \ref{alg:PER}.
+\begin{algorithm}[H]
+\caption{Double DQN with PER}\label{alg:PER}
+\begin{algorithmic}[1]
+    \State \textbf{Input:} mini-batch size $k$, learning rate $\alpha$, replay period $K$, buffer size $N$, exponents $\alpha_{\text{per}}$ and $\beta$, budget $T$
+    \State Initialize replay buffer $\mathcal{D} = \emptyset$, $\Delta \mathbf{w} = \mathbf{0}$, $p_1 = 1$, online weights $\mathbf{w}$, target weights $\mathbf{w}^- = \mathbf{w}$
+    \State Observe $s_0$ and choose $a_0 \sim \pi_{\mathbf{w}}(s_0)$
+    \For{$t = 1$ to $T$}
+        \State Observe $s_t, r_t, \gamma_t$
+        \State Store transition $(s_{t-1}, a_{t-1}, r_t, \gamma_t, s_t)$ in $\mathcal{D}$ with maximal priority $p_t = \max_{i < t} p_i$
+        \If{$t \equiv 0 \pmod{K}$}
+            \For{$j = 1$ to $k$}
+                \State Sample transition $j \sim P(j) = \dfrac{p_j^{\alpha_{\text{per}}}}{\sum_i p_i^{\alpha_{\text{per}}}}$
+                \State Compute importance-sampling weight $\omega_j = \dfrac{(N \cdot P(j))^{-\beta}}{\max_i \omega_i}$
+                \State Compute TD-error $\delta_j = r_j + \gamma_j \hat{Q}\Big(s_j, \arg\max_{a'} \hat{Q}(s_j, a'; \mathbf{w}); \mathbf{w}^-\Big) - \hat{Q}(s_{j-1}, a_{j-1}; \mathbf{w})$
+                \State Update transition priority $p_j \leftarrow |\delta_j|$
+                \State Accumulate weight-change $\Delta \mathbf{w} \leftarrow \Delta \mathbf{w} + \omega_j \cdot \delta_j \cdot \nabla_{\mathbf{w}} \hat{Q}(s_{j-1}, a_{j-1}; \mathbf{w})$
+            \EndFor
+            \State Update weights $\mathbf{w} \leftarrow \mathbf{w} + \alpha \Delta \mathbf{w}$, reset $\Delta \mathbf{w} = \mathbf{0}$
+            \State Periodically copy weights into target network $\mathbf{w}^- \leftarrow \mathbf{w}$
+        \EndIf
+        \State Choose action $a_t \sim \pi_{\mathbf{w}}(s_t)$
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\noindent Here $\pi_{\mathbf w}$ denotes an $\epsilon$-greedy policy derived from $\hat Q(s,a;\mathbf w)$.
+\subsection{Exploration Challenges and Entropy Regularization}
+
+Standard exploration strategies such as $\epsilon$-greedy rely on uncorrelated random perturbations, which often fail in complex environments characterized by \emph{sparse rewards} and long horizons (e.g., \emph{Montezuma's Revenge}). In such settings, discovering a positive reward requires executing a long, coordinated sequence of actions; without encountering a reward signal, temporal-difference updates yield zero gradients and prevent the agent from learning meaningful value estimates.
+
+To promote sustained exploration and avoid premature convergence to deterministic sub-optimal policies, an \textbf{entropy regularization} term can be added to the training objective:
+\begin{equation}
+    H\big(\pi(\cdot \mid s)\big) = -\sum_{a \in A} \pi(a \mid s) \log \pi(a \mid s).
+\end{equation}
+
+Incorporating an entropy bonus into the objective function encourages the policy $\pi$ to remain ``less committed'' to a single action, preserving action diversity across states and facilitating broader exploration of the state-action space.\bigskip
+
+Another effective approach to tackle sparse-reward environments is \textbf{count-based exploration}, which encourages the agent to visit unfamiliar states by augmenting the environment's \emph{extrinsic} reward $r_e$ with a novelty-driven \emph{intrinsic} reward bonus $r_i$:
+\begin{equation}
+    r = r_e + r_i.
+\end{equation}
+In tabular settings, the agent tracks the visitation count $N(s)$ of each state $s$ and assigns a higher intrinsic reward to low-count states (typically $r_i(s) \propto \frac{1}{\sqrt{N(s)}}$), incentivizing exploration of less-visited regions of the state space.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/montenuma.jpeg} 
+    \caption{Montezuma's Revenge, a famous platform video game from the 80s.}
+\end{figure}
+In high-dimensional or continuous state spaces where exact state counts are intractable (as nearly every state is visited at most once), $N(s)$ must be replaced by an approximate \emph{pseudo-count} derived from density models or learned state representations. Combining DQN with such novelty-based intrinsic rewards enables the agent to systematically explore complex, long-horizon tasks such as \emph{Montezuma's Revenge}.
+\subsection{Curiosity-Driven Exploration}
+
+Curiosity-driven exploration encourages the agent to visit unfamiliar regions of the state space by generating an intrinsic reward proportional to its prediction error about environment dynamics. To avoid being distracted by irrelevant stochasticity in raw sensory observations, the \textbf{Intrinsic Curiosity Module (ICM)} operates in a learned latent feature space $\phi(s)$ trained via two self-supervised components:
+\begin{itemize}
+    \item \textbf{Inverse Model:} Given consecutive encoded states $\phi(s_t)$ and $\phi(s_{t+1})$, it predicts the action $\hat{a}_t$ taken by the agent, ensuring that $\phi(s)$ captures only environment features controllable by or relevant to the agent.
+    \item \textbf{Forward Model:} Given $\phi(s_t)$ and $a_t$, it predicts the next state representation $\hat{\phi}(s_{t+1})$.
+\end{itemize}
+The intrinsic reward is defined as the prediction error in feature space:
+\[
+    r_t^i \propto \big\| \hat{\phi}(s_{t+1}) - \phi(s_{t+1}) \big\|_2^2,
+\]
+and the policy is trained to maximize the total reward $r_t = r_t^e + r_t^i$.
+
+\subsection{Thompson Sampling and Bootstrapped DQN}
+
+Rather than relying on myopic, step-by-step random perturbations, \textbf{Thompson Sampling} maintains a posterior belief over value functions, sampling a single hypothesis at each episode and acting greedily with respect to it.
+
+In \textbf{Bootstrapped DQN}, this posterior is approximated using a network with a shared feature-extraction backbone and $K$ distinct output heads $\{\hat{Q}_k(s, a; \mathbf{w}_k)\}_{k=1}^K$. To ensure diversity across heads without maintaining separate replay buffers, transitions are augmented with a random binary \emph{bootstrap mask} $\mathbf{m}_t \in \{0, 1\}^K$ drawn from a masking distribution $M$ (e.g., independent Bernoulli draws), so that tuples $(s_t, a_t, r_{t+1}, s_{t+1}, \mathbf{m}_t)$ are stored in the replay buffer $\mathcal{D}$ and each head $k$ is trained only on transitions where $m_{t,k} = 1$. At the beginning of each episode, a single head $k \sim \text{Uniform}\{1, \dots, K\}$ is sampled and followed greedily ($a_t \in \arg\max_{a'} \hat{Q}_k(s_t, a'; \mathbf{w}_k)$) throughout the entire episode, enabling temporally extended and coherent exploration.
+
+\begin{algorithm}[H]
+\caption{Bootstrapped DQN}
+\begin{algorithmic}[1]
+    \State \textbf{Input:} $K$ value function heads $\{\hat{Q}_k(\cdot, \cdot; \mathbf{w}_k)\}_{k=1}^K$, masking distribution $M$, replay buffer $\mathcal{D} = \emptyset$
+    \For{each episode}
+        \State Observe initial state $s_0$
+        \State Sample active head $k \sim \text{Uniform}\{1, \dots, K\}$
+        \For{step $t = 0, 1, \dots$ until end of episode}
+            \State Select greedy action $a_t \in \arg\max_{a'} \hat{Q}_k(s_t, a'; \mathbf{w}_k)$
+            \State Execute $a_t$, observe reward $r_{t+1}$ and next state $s_{t+1}$
+            \State Sample bootstrap mask $\mathbf{m}_t \sim M$
+            \State Store $(s_t, a_t, r_{t+1}, s_{t+1}, \mathbf{m}_t)$ in replay buffer $\mathcal{D}$
+        \EndFor
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\subsection{Random Network Distillation and Never Give Up}
+
+To overcome the limitations of forward dynamics models in stochastic environments, \textbf{Random Network Distillation (RND)} measures state novelty without predicting environment transitions. Instead, it employs two neural networks taking the next state $s_{t+1}$ as input:
+\begin{itemize}
+    \item \textbf{Target Network $f$:} A fixed, randomly initialized neural network whose parameters are never updated, mapping states to deterministic feature representations $f(s_{t+1})$.
+    \item \textbf{Predictor Network $\hat{f}$:} A trainable neural network optimized via gradient descent to minimize the prediction error against the target network's output on visited states.
+\end{itemize}
+The intrinsic exploration bonus is defined as the squared $L_2$ prediction error:
+\[
+    r_t^i = \big\| \hat{f}(s_{t+1}) - f(s_{t+1}) \big\|_2^2.
+\]
+As a state $s_{t+1}$ is visited more frequently, $\hat{f}$ accurately distills $f(s_{t+1})$ and the intrinsic bonus decays, naturally steering the agent toward unvisited regions of the state space.
+
+Building upon this idea, \textbf{Never Give Up (NGU)} combines multi-timescale novelty signals into a single intrinsic reward $r_t^i$ so that exploration persists even within individual episodes:
+\begin{itemize}
+    \item \textbf{Episodic Novelty Module:} At each step, a controllable state embedding $\phi(s_t)$ (trained via an inverse dynamics model) is stored in an episodic memory buffer $\mathcal{M}$ (reset at the end of every episode). An episodic bonus $r_t^{\text{episodic}}$ is computed by comparing $\phi(s_t)$ to its $k$-nearest neighbors in $\mathcal{M}$, yielding a larger bonus when the current observation differs significantly from states already visited during the same episode.
+    \item \textbf{Life-Long Novelty Module:} An RND module tracks global novelty across all training episodes, producing a modulation factor $\alpha_t$ that scales the episodic bonus multiplicatively ($r_t^i = r_t^{\text{episodic}} \cdot \alpha_t$), preventing the agent from repeatedly revisiting familiar states across episodes while maintaining strong within-episode exploration.
+\end{itemize}

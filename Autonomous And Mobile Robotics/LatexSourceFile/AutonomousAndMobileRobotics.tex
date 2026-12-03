@@ -2818,5 +2818,150 @@ guaranteeing probabilistic completeness. RRT$^\star$ is \textit{asymptotically o
     \centering
     \includegraphics[width=0.6\textwidth]{images/RRT_RRT_star.png}
 \end{figure}
+\section{Artificial Potential Fields}
+In this section we describe an online motion planning procedure: a completely autonomous robot should be able to discover the environment through sensors, without a perfect knowledge of it. The general idea behind this method is to define a potential field on the configuration space, that will attract the robot towards the goal while pushing it away from the obstacles. Then, the robot will move under the action of a force that is the anti-gradient of the potential field.
+\subsection{Attractive and Repulsive Fields}
+Let $\q_g$ be the goal configuration, we define a potential field $U_a(\q)$ that has a minimum at $\q_g$. Two common choices are paraboloidal and conical functions, let\begin{equation}
+\mathbf e(\q)=\q_g-\q
+\end{equation}
+the potential fields are:\begin{itemize}
+    \item Paraboloidal: $U_{a1}(\q)=k_a\frac{1}{2}\|\mathbf e(\q)\|^2$.
+    \item Conical: $U_{a2}(\q)=k_a\|\mathbf e(\q)\|$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.75, transform shape]
+\begin{axis}[name=plot1,width=7.5cm,height=7.5cm,view={135}{25},axis lines=center,axis line style={->,>=stealth,thick},xlabel={$q_1$},ylabel={$q_2$},zlabel={$U_{a1}$},xlabel style={at={(ticklabel* cs:1.03)},anchor=north east},ylabel style={at={(ticklabel* cs:1.03)},anchor=north west},zlabel style={at={(ticklabel* cs:1.03)},anchor=south},xmin=0,xmax=2.2,ymin=0,ymax=2.2,zmin=0,zmax=2.2,xtick=\empty,ytick=\empty,ztick=\empty,colormap/viridis]
+\draw[dashed,gray,thick] (axis cs:1,0,0)--(axis cs:1,1,0)--(axis cs:0,1,0);
+\filldraw[black] (axis cs:1,1,0) circle (2pt) node[anchor=north,yshift=-2pt] {$\mathbf{q}_g$};
+\addplot3[surf,shader=interp,opacity=0.85,domain=0.15:1.85,domain y=0.15:1.85,samples=35,samples y=35] {(x-1)^2+(y-1)^2};
+\end{axis}
+\begin{axis}[name=plot2,at={(plot1.east)},anchor=west,xshift=1.8cm,width=7.5cm,height=7.5cm,view={135}{25},axis lines=center,axis line style={->,>=stealth,thick},xlabel={$q_1$},ylabel={$q_2$},zlabel={$U_{a2}$},xlabel style={at={(ticklabel* cs:1.03)},anchor=north east},ylabel style={at={(ticklabel* cs:1.03)},anchor=north west},zlabel style={at={(ticklabel* cs:1.03)},anchor=south},xmin=0,xmax=2.2,ymin=0,ymax=2.2,zmin=0,zmax=1.6,xtick=\empty,ytick=\empty,ztick=\empty,colormap/cool]
+\draw[dashed,gray,thick] (axis cs:1,0,0)--(axis cs:1,1,0)--(axis cs:0,1,0);
+\filldraw[black] (axis cs:1,1,0) circle (2pt) node[anchor=north,yshift=-2pt] {$\mathbf{q}_g$};
+\addplot3[surf,shader=interp,opacity=0.85,domain=0.15:1.85,domain y=0.15:1.85,samples=41,samples y=41] {sqrt((x-1)^2+(y-1)^2)};
+\end{axis}
+\end{tikzpicture}
+\end{figure}
+The resulting force fields will be:\begin{align}
+    \mathbf f_{a1}(\q)&=-\nabla_{\q}U_{a1}(\q)=k_a\mathbf e(\q)\\
+    \mathbf f_{a2}(\q)&=-\nabla_{\q}U_{a2}(\q)=k_a\frac{\mathbf e(\q)}{\|\mathbf e(\q)\|}.
+\end{align}
+For the paraboloidal potential, the force is directed as $\mathbf e$, with variable magnitude, and it is linear in $\mathbf e$; the force of the conical potential is not linear, and has a constant magnitude.
+
+$\mathbf f_{a1}$ acts better in the vicinity of $\q_g$ since it produces a smooth convergence towards the goal, while $\mathbf f_{a2}$, being constant in magnitude, in a discrete implementation will cause an oscillation around the goal, as shown in Figure \ref{error_convergence}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/error_convergence.eps}
+    \caption{Behavior of $\mathbf e$ in paraboloidal potential energy (left) vs conical potential energy (right) in the vicinity of $\q_g$.}
+    \label{error_convergence}
+\end{figure}
+$\mathbf f_{a1}$ is unbounded in magnitude, hence a large error $\mathbf e$ may cause an explosion of the force, therefore a suitable choice for the attraction potential is to combine the paraboloidal and conical shapes:\begin{equation}
+    U_a(\q)=\begin{cases}
+        \frac{1}{2}k_a\|\mathbf e\|^2&\text{ if }\|\mathbf e\|\le\rho\\
+         k_b\|\mathbf e\|-\frac{1}{2}k_a\rho^2&\text{ if }\|\mathbf e\|>\rho
+    \end{cases}
+\end{equation}
+for a positive $\rho$. To enforce continuity of the force field, $k_b$ and $k_a$ must satisfy:\begin{equation}
+    k_b=\rho k_a.
+\end{equation}
+Now let's define the \textbf{repulsive fields} relative to the obstacles. First of all we assume that all the obstacles are convex: each non-convex obstacle is divided in convex components, each one considered as a different obstacle:
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\textwidth]{images/convex_components.eps}
+\end{figure}
+\noindent Each obstacle $\mathcal C\mathcal O_i$ will define a repulsive field, first we define the clearance relative to a single obstacle:\begin{equation}
+    \gamma_i(\q)=\min_{\q'\in\partial\mathcal C\mathcal O_i}\|\q-\q'\|
+\end{equation}
+then, for each obstacle we define two constant values, $k_{ri}$ and $\gamma_{0i}$: the first one regulates the intensity of the repulsive field, the second the range of repulsion. Let $\beta\in\{2,3,4,\dots\}$, the field is defined as follows:\begin{equation}
+    U_{ri}(\q)=\begin{cases}
+       \frac{k_{ri}}{\beta}\left(\frac{1}{\gamma_i(\q)}-\frac{1}{\gamma_{0i}}\right)^\beta &\text{ if }\gamma_i(\q)\le \gamma_{0i}\\
+       0 &\text{ if }\gamma_i(\q)> \gamma_{0i}
+    \end{cases}
+\end{equation}
+The interpretation is straightforward, inside the range $\gamma_i(\q)\le \gamma_{0i}$ the potential grows to infinity with the configuration approaching the contour of the obstacle, with a hyperbolic profile, as shown in Figure \ref{hyperbolic}. The equipotential lines follow the shape of the obstacle, in fact all the points that share the same distance from the obstacle have the same potential, as shown in Figure \ref{equipotential}. 
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/hyperbolic.eps}
+        \caption{Potential field in function of the clearance.}
+        \label{hyperbolic}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/equipotential.png}
+        \caption{Equipotential lines of the repulsive field for a convex obstacle.}
+        \label{equipotential}
+    \end{minipage}
+\end{figure}
+\noindent We compute the resulting repulsive force:\begin{equation}
+    \mathbf f_{ri}(\q)=-\nabla_\q U_{ri}(\q)=\begin{cases}
+      \frac{k_{ri}}{\gamma_i^2(\q)}\left(\frac{1}{\gamma_i(\q)}-\frac{1}{\gamma_{0i}}\right)^{\beta-1}\nabla_\q\gamma_i(\q)
+        &\text{ if }\gamma_i(\q)\le \gamma_{0i}\\
+       \mathbf 0 &\text{ if }\gamma_i(\q)> \gamma_{0i}
+    \end{cases}
+\end{equation}
+We see that the force is parallel to the gradient of the clearance $\nabla_\q\gamma_i(\q)$: the repulsive force is always orthogonal to the equipotential lines.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.25\textwidth]{images/force_field.pdf}
+\end{figure}
+\noindent We can ensure that the force field is continuous thanks to the fact that the obstacles are convex, it can be proved that for non-convex obstacles this would not be the case. We assume that the goal $\q_g$ is out of the repulsive field of the obstacles:\begin{equation}
+\gamma_i(\q_g)>\gamma_{0i}, \quad \forall i\in\{1,\dots ,p\}.
+\end{equation} The aggregate repulsive field for all the $p$ obstacles is:\begin{equation}
+    U_r(\q)=\sum_{i=1}^p U_{ri}(\q)
+\end{equation}
+and the total artificial field is given by the sum of the repulsive and the attractive:\begin{equation}
+    U_t(\q)=U_a(\q)+U_r(\q)
+\end{equation}
+the relative force field is\begin{equation}
+    \mathbf f_t(\q)=\mathbf f_a(\q)+\sum_{i=1}^p\mathbf f_{ri}(\q).
+\end{equation}
+With this definition, $\q_g$ is the global minimum of $U_t(\q)$, but for polygonal obstacles there can be also local minima, observe Figure \ref{minima}: there are points where the attractive force of $\q_g$ and the repulsive force of the obstacles are identical in magnitude and direction but opposite in verse, in such case the resulting force will be zero, even though the point is not $\q_g$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/minima.png}
+    \caption{Potential and force field for one rectangular obstacle.}
+    \label{minima}
+\end{figure}
+\noindent These local minima are attractors, hence they are particularly problematic, since we want our configuration to follow the flow defined by the force field to reach $\q_g$, and not to be stuck in local minima of $U_t(\q)$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/sum_rep_att.eps}
+\end{figure}
+\noindent It can be proved that, if all the obstacles are spherical/balls, then the total potential has no local minima other than the global minimum $\q_g$ (saddle points may still be present).
+\subsection{Planning Techniques}
+After having defined the force field $\mathbf f_t(\q)$ there are three ways to use it in control:\begin{itemize}
+    \item \textbf{Technique 1}: Given the dynamic model of a robot:\begin{equation}
+        M(\q)\ddq+\mathbf c(\q,\dq)+\mathbf g(\q)=\btau 
+    \end{equation}
+    we use $\mathbf f_t(\q)$ as the \textit{generalized force input} for the robot:\begin{equation}
+        M(\q)\ddq+\mathbf c(\q,\dq)+\mathbf g(\q)=\mathbf f_t(\q)
+    \end{equation}
+    the resulting acceleration of the robot will be the force field filtered by the dynamics:\begin{equation}
+        \ddq=M^{-1}(\q)\left(
+            \mathbf f_t(\q)-\mathbf c(\q,\dq)-\mathbf g(\q)
+        \right).
+    \end{equation}
+    The motion of the configuration won't be reactive with respect to the force field, since we are controlling at the acceleration level, furthermore the dynamics filters the motion.
+    \item \textbf{Technique 2}: We impose the force field directly as acceleration:\begin{equation}
+        \ddq=\mathbf f_t(\q).
+    \end{equation}
+    It can be achieved with feedback linearization, the robot is seen as a double integrator. As for the previous technique, the two integration steps make this effect ``slow''.
+    \item  \textbf{Technique 3}: We impose the force field directly as the velocity:\begin{equation}
+        \dq=\mathbf f_t(\q).
+    \end{equation}
+     The robot is seen as an integrator, it can be done if there is a low-level controller that allows to specify velocity inputs (for wheeled-mobile robots, this is the most common case).
+\end{itemize}
+Only the third technique guarantees asymptotic stabilization on the goal $\q_g$ (apart from the local minima), for the second technique we achieve only marginal stability, hence we should add a damping term based on the velocity $\dq$. Technique 1 is more ``graceful'', the generated movements are smoother and more natural, but less fast and reactive. Technique 2 provides intermediate results between smoothness and reactivity.\bigskip
+
+
+Consider technique 3, in online planning, we just impose $\mathbf f_t(\q)$ as the reference velocity (this is actually just feedback control), in offline planning to obtain the path $\q_1,\q_2,\dots,\q_T$ we integrate numerically over time the force field:\begin{equation}
+    \q_{k+1}=\q_k+T_s\mathbf f_t(\q_k)
+\end{equation}
+with $T_s$ as integration step, this is just the numerical implementation of the gradient descent algorithm to find the minimum of $U_t(\q)$.  The technique 3 will stop the motion at local minima of $U_t(\q)$ (where $\mathbf f_t=\mathbf 0$). 
 \end{document}
 \input{formula_sheet.tex}
