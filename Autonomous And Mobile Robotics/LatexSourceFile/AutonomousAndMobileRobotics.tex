@@ -2660,7 +2660,7 @@ going through the midpoint of their common boundary.
 One implementation of this method is the \textbf{sweep-line algorithm}: in $\mathcal{C}\subseteq\R^2$ a vertical line is swept from left to right, every time it encounters a vertex of $\mathcal{C}_{\text{free}}$, it creates one convex cell (a triangle or a trapezoid).
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{images/sweep_line.eps}
+    \includegraphics[width=\textwidth]{images/sweep_line.pdf}
 \end{figure}
 \noindent The result is a trapezoidal decomposition; from this one can build the connectivity graph, identify the nodes (cells) where $\q_s$ and $\q_g$ lie, and use the graph to find a path between the two cells. The safe path is extracted from the polyline joining the midpoints of common boundaries between two consecutive cells. The set of cells that form a path between two configurations is called \textbf{channel}.
 \begin{figure}[H]
