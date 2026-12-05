@@ -1,5 +1,4 @@
 \chapter{Exploration and Exploitation}
-\redText{Note for the reader: from chapter 4 up to the end the notes are checked and corrected. The notes from section 1.2 up to the end of chapter three will be rewritten in a better way and corrected.}
 \begin{boxdefinition}{Reinforcement Learning}{}
 With \textbf{Reinforcement Learning} we mean the process to \textit{learn} what to do in order to maximize a numerical reward signal:\begin{itemize}
     \item The learner must discover which actions yield the highest reward by trying them.
@@ -247,36 +246,50 @@ with probability $1-\delta$.
 \end{equation}
 it decays to zero faster than the Explore and Commit algorithm.
 \section{Contextual and Bayesian Bandits}
-We introduce the \textit{context}: there is a set $X$ of contexts/states, $x_t\in X$ is the state at time $t$, the reward depends not only on the action but also on the current state: $r(x_t,a_t)$. For simplicity we assume that the reward function is deterministic.\begin{itemize}
+We introduce the \textit{context}: there is a set $X$ of contexts/states, $x_t\in X$ is the state at time $t$, and the reward depends not only on the action but also on the current state: $r(x_t,a_t)$. For simplicity we assume that \textit{the reward function is deterministic}.
+\begin{itemize}
     \item At each time step, we are in the state $x_t$.
     \item We choose an action $a_t$ and observe $r(x_t,a_t)$.
-    \item The next state $x_{t+1}$ does not depend on the action, but is sampled from a distribution $\mu$.
+    \item The next state $x_{t+1}$ does not depend on the action (nor on the previous states), but is sampled from a distribution $\mu$.
 \end{itemize}
-A \textbf{policy} $\pi$ is a mapping from \textit{all} the states to the actions. Is important to emphasize that a policy must assign an action to \textbf{each possible state}; if it is not defined on a particular state, then it is not a policy.\begin{itemize}
-    \item Can be deterministic: $a=\pi(s)$,
-    \item or stochastic $\pi( a \mid s)$.
+A \textbf{policy} $\pi$ is a mapping from \textit{all} the states to the actions. It is important to emphasize that a policy must assign an action to \textbf{each possible state}; if it is not defined on a particular state, then it is not a policy.
+\begin{itemize}
+    \item It can be deterministic: $a=\pi(s)$,
+    \item or stochastic: $a\sim\pi(\cdot\mid s)$.
 \end{itemize}
-Note how we denoted $s$ a state, this is a general notation. In the bandits context, we will use $x$ to denote the state. We define the \textbf{optimal policy} as the one that maximizes the expected value for the reward:\begin{equation}
-    \pi^\star=\operatorname*{arg\,max}_{\pi}\underset{x\sim\mu}{\mathbb E} r(x,\pi(x)).
+Note how we denoted by $s$ a state, this is a general notation. In the bandits context, we will use $x$ to denote the state. We define the \textbf{optimal policy} as the one that maximizes the expected value of the reward:
+\begin{equation}
+    \pi^\star=\operatorname*{arg\,max}_{\pi}\underset{x\sim\mu}{\mathbb E}\, r(x,\pi(x)).
 \end{equation}
-If the set of states $X$ is discrete the expected value is\begin{equation}
+If the set of states $X$ is discrete, the expected value is
+\begin{equation}
         \pi^\star=\operatorname*{arg\,max}_{\pi}\sum_{x\in X} r(x,\pi(x))\mu(x)
 \end{equation}
 with $\mu(x)$\footnote{
     Formally, we should write $\mu(\{x\})$, since $\mu$ is a measure on $X$.
 } being the probability of sampling the state $x$. \bigskip 
 
-Let $\{\pi^0,\pi^1,\dots,\pi^{T-1}\}$ be the sequence of policies that we learned at each time step from the beginning to $t=T-1$. At the $T$-th iteration, we define the \textbf{regret} as the total expected reward obtained using the optimal policy $\pi^\star$ minus the total expected reward obtained by using our sequence of policies:\begin{equation}
+Let $\{\pi^0,\pi^1,\dots,\pi^{T-1}\}$ be the sequence of policies that we learned at each time step from the beginning to $t=T-1$. At the $T$-th iteration, we define the \textbf{regret} as the total expected reward obtained using the optimal policy $\pi^\star$ minus the total expected reward obtained by using our sequence of policies:
+\begin{equation}
     \text{Regret}_T=T\underset{x\sim\mu}{\mathbb E}\left[
         r(x,\pi^\star(x))
     \right]- 
     \sum_{t=0}^{T-1}\underset{x\sim\mu}{\mathbb E}\left[
         r(x,\pi^t(x))
-    \right]
+    \right].
 \end{equation}
-we recall that at every time step, the states are sampled from the distribution $\mu$ independently from the previous states.
+We recall that at every time step the states are sampled from the distribution $\mu$ independently from the previous states, hence the explicit value of the regret is
+\begin{equation}
+     \text{Regret}_T=T\sum_{x\in X}\mu(x)
+        r(x,\pi^\star(x))
+    - 
+    \sum_{t=0}^{T-1}\sum_{x\in X}\mu(x)
+        r(x,\pi^t(x)).
+\end{equation}
+
 \subsection{Explore and Commit}
-Let's see how the explore \& commit algorithm works on the contextual bandit, the goal is to build a \textit{table} that assigns to each pair of state and action, the estimated expected value of the reward.
+
+Let's see how the explore \& commit algorithm works on the contextual bandit; the goal is to build a \textit{table} that assigns to each pair of state and action the estimated expected value of the reward.
 \begin{algorithm}[H]
 \caption{Explore \& Commit}\label{alg:explore_commit_context}
 \begin{algorithmic}[1]
@@ -284,15 +297,17 @@ Let's see how the explore \& commit algorithm works on the contextual bandit, th
 \State observe the current state $x_t\sim\mu$
 \State sample a random action from a uniform distribution $a_t\sim\text{Unif}(A)$
 \State observe the reward $r_t=r(x_t,a_t)$
-\State build an unbiased estimator $\mathbf r_t$ defined as follows:\begin{equation}
+\State build an unbiased estimator $\mathbf r_t$ defined as follows:
+\begin{equation}
     \mathbf r_t[a]=\begin{cases}
-        0\quad\text{ if }a\ne a_t\\ 
-        r_t\cdot |A|\text{ else }
+        0 & \text{if }a\ne a_t\\ 
+        r_t\cdot |A| & \text{else}
     \end{cases}
 \end{equation}
 at each time step $t$ the estimator assigns zero to all the entries of $\mathbf r_t$ except for the one used at time $t$, to which it assigns the reward multiplied by the number of actions.
 \EndFor
-\State compute the policy as follows:\begin{equation}
+\State compute the policy as follows:
+\begin{equation}
     \hat\pi=\operatorname*{arg\,max}_{\pi}\sum_{i=0}^{N-1}\mathbf r_i[\pi(x_i)]
 \end{equation}
 \For{$t=N,\dots,T-1$ \textbf{(commit)}}
@@ -301,7 +316,8 @@ at each time step $t$ the estimator assigns zero to all the entries of $\mathbf 
 \EndFor
 \end{algorithmic}
 \end{algorithm}
-\noindent\textbf{About the estimator}: We want to give a description of how the estimator $\mathbf r_t$ works. There are $N$ vectors $\mathbf r_0,\mathbf r_1,\mathbf r_2\dots,\mathbf r_{N-1}$, each of dimension $|A|$ (the number of possible actions). For a given time step $t$, $\mathbf r_t$ is null on each action, except for the action chosen at time $t$:\begin{equation}
+\noindent\textbf{About the estimator}: We want to give a description of how the estimator $\mathbf r_t$ works. There are $N$ vectors $\mathbf r_0,\mathbf r_1,\mathbf r_2\dots,\mathbf r_{N-1}$, each of dimension $|A|$ (the number of possible actions). For a given time step $t$, $\mathbf r_t$ is null on each action, except for the action chosen at time $t$. For example, if $a_0=1$, $a_1=2$, $a_t=k$ and $a_{N-1}=|A|$, we have
+\begin{equation}
     \mathbf r_0=\begin{pmatrix}
         \nicefrac{r_0}{p(a_0)}\\ 0\\ \vdots\\ 0\\ \vdots\\ 0
     \end{pmatrix},\quad
@@ -313,15 +329,18 @@ at each time step $t$ the estimator assigns zero to all the entries of $\mathbf 
     \end{pmatrix},\quad\dots\quad,
     \mathbf r_{N-1}=\begin{pmatrix}
         0\\ 0\\ \vdots\\ 0\\ \vdots\\ \nicefrac{r_{N-1}}{p(a_{N-1})}
-    \end{pmatrix}.
+    \end{pmatrix},
 \end{equation}
-$p(a_t)$ is the probability of choosing the action $a_t$, since they are sampled from a uniform distribution, for each action $a$ we have $p(a)=\frac{1}{|A|}$ hence $\frac{r_t}{p(a_t)}=r_t\cdot|A|$.
-The regret for this algorithm has the following asymptotic behavior:\begin{equation}
-    O(T^{\nicefrac{2}{3}}\cdot|A|^{\nicefrac{1}{3}}\cdot\ln^{\nicefrac{1}{3}}(|\Pi|))
+where the nonzero entry of $\mathbf r_t$ is in the position of the action $a_t$ (the $k$-th one in the example). Here $p(a_t)$ is the probability of choosing the action $a_t$; since the actions are sampled from a uniform distribution, for each action $a$ we have $p(a)=\frac{1}{|A|}$, hence $\frac{r_t}{p(a_t)}=r_t\cdot|A|$.
+
+With $N$ chosen appropriately (of order $T^{\nicefrac{2}{3}}$), the regret for this algorithm has the following asymptotic behavior:
+\begin{equation}
+    O\left(T^{\nicefrac{2}{3}}\cdot|A|^{\nicefrac{1}{3}}\cdot\ln^{\nicefrac{1}{3}}(|\Pi|)\right)
 \end{equation} 
-where $\Pi$ is the set of all the policies.
+where $\Pi$ is the (finite) set of policies we are optimizing over.
+
 \subsection{$\epsilon$-Greedy}
-The $\epsilon$-greedy algorithm never stops exploring, at each time step, with a given probability it selects a random action, else it selects the best action, exploiting the known information. We denote $\pi^t$ the current policy that we are selecting as our best policy at time $t$. Let $\epsilon\in [0,1]$, if $\epsilon=0$, we just exploit the available information, if $\epsilon=1$, we explore by randomly choosing the actions.
+The $\epsilon$-greedy algorithm never stops exploring: at each time step, with a given probability it selects a random action, otherwise it selects the best action, exploiting the known information. We denote by $\pi^t$ the current policy that we are selecting as our best policy at time $t$ ($\pi^0$ is chosen arbitrarily). Let $\epsilon\in [0,1]$; if $\epsilon=0$, we just exploit the available information, if $\epsilon=1$, we explore by randomly choosing the actions.
 \begin{algorithm}[H]
 \caption{$\epsilon$-Greedy}\label{alg:eps_greedy_context}
 \begin{algorithmic}[1]
@@ -334,20 +353,34 @@ The $\epsilon$-greedy algorithm never stops exploring, at each time step, with a
 \State choose the best action $a_t=\pi^t(x_t)$ (\textbf{exploit})
 \EndIf
 \State observe the reward $r_t=r(x_t,a_t)$
-\State build an unbiased estimator $\mathbf r_t$ defined as follows:\begin{equation}\mathbf r_t[a]=\begin{cases}0\quad\text{ if }a\ne a_t\\ \frac{r_t}{p_t(a_t)}\text{ else }\end{cases}\end{equation}where\begin{equation}p_t(a)=\frac{\epsilon}{|A|}+(1-\epsilon)\mathbb 1\{a=\pi^t(x_t)\}\end{equation}
-\State update the policy\begin{equation}
+\State build an unbiased estimator $\mathbf r_t$ defined as follows:
+\begin{equation}
+    \mathbf r_t[a]=\begin{cases}
+        0 & \text{if }a\ne a_t\\ 
+        \dfrac{r_t}{p_t(a_t)} & \text{else}
+    \end{cases}
+\end{equation}
+where
+\begin{equation}
+    p_t(a)=\frac{\epsilon}{|A|}+(1-\epsilon)\mathbb 1\{a=\pi^t(x_t)\}
+\end{equation}
+\State update the policy
+\begin{equation}
     \pi^{t+1}=\operatorname*{arg\,max}_{\pi}\sum_{i=0}^{t}\mathbf r_i[\pi(x_i)]
 \end{equation}
 \EndFor
 \end{algorithmic}
 \end{algorithm}
-$\epsilon$ can also be time-varying, by making it high at the beginning (first explore) and then decaying as the time goes on (then exploit), for example $\epsilon(t)=0.9\exp(-t)+0.1$.
+$\epsilon$ can also be time-varying, by making it high at the beginning (first explore) and then decaying as time goes on (then exploit), for example $\epsilon(t)=0.9\exp(-\lambda t)+0.1$ with $\lambda>0$.
+
 \subsection{Gaussian Bayesian Bandits}
-In the previous discussion, we treated the reward $r$ as deterministic. Now let $r$ be random again. We denote $\nu(i)$ the reward distribution, for the specific action $a_i$ (hence we have a reward distribution for each action), we are making a step back by removing the context, the following discussion assumes that there is only one state.
-We exploit  prior knowledge by \textit{assuming} that the distributions $\nu(i)$ are \textbf{Gaussians}:\begin{equation}
-    \nu(i)=\normal\big(\mu(i),\sigma^2(i)\big)
+In the previous discussion, we treated the reward $r$ as deterministic. Now let $r$ be random again. We denote by $\nu(i)$ the reward distribution for the specific action $a_i$ (hence we have a reward distribution for each action). We are making a step back by removing the context: the following discussion assumes that there is only one state.
+
+We exploit prior knowledge by \textit{assuming} that the distributions $\nu(i)$ are \textbf{Gaussians}:
+\begin{equation}
+    \nu(i)=\mathcal N\big(\mu(i),\sigma^2(i)\big)
 \end{equation}
-with $\mu(i)$ and $\sigma^2(i)$ being the mean and variance for the reward by choosing the action $a_i$.
+with $\mu(i)$ and $\sigma^2(i)$ being the mean and variance of the reward obtained by choosing the action $a_i$ (since there is a single state, no confusion with the state distribution $\mu$ is possible).
 \begin{center}
 \begin{tikzpicture}
 \begin{axis}[axis x line=bottom,axis y line=none,xtick=\empty,ytick=\empty,enlargelimits=true,width=10cm,height=6cm,domain=-6:6,samples=100,declare function={gauss(\x,\mu,\sigma)=1/(\sigma*sqrt(2*pi))*exp(-((\x-\mu)^2)/(2*\sigma^2));}]
@@ -355,14 +388,18 @@ with $\mu(i)$ and $\sigma^2(i)$ being the mean and variance for the reward by ch
 \addplot[thick,red]{gauss(x,-2,0.5)};
 \addplot[thick,green!70!black]{gauss(x,2,1.5)};
 \end{axis}
-\end{tikzpicture}\end{center}
-Usually, at the beginning we assume as prior knowledge that the mean of all the Gaussians is zero and the standard deviation is 1. In the algorithm we will start exploring and trying different actions, sampling the rewards in order to fit the Gaussians with the correct values for the mean and the standard deviation.\bigskip 
+\end{tikzpicture}
+\end{center}
+Usually, at the beginning we assume as prior knowledge that the mean of all the Gaussians is zero and the standard deviation is 1. In the algorithm we start exploring and trying different actions, sampling the rewards in order to fit the Gaussians with the correct values for the mean and the standard deviation.
+\bigskip 
 
-Assume that we have fitted the Gaussians, we can apply the UCB to this case, the best action is the one with the highest upper bound for the reward, hence we choose the action with the Gaussian with the highest  standard deviation (considering also the mean). Let $K$ be the number of actions:\begin{equation}
-    a_t=\operatorname*{arg\,max}_{1\le i \le K}\mu_t(i)+\frac{c\sigma_t(i)}{\sqrt{N_t(i)}}
+Assume that we have fitted the Gaussians; we can apply the UCB to this case. The best action is the one with the highest upper confidence bound for the reward, i.e. the one maximizing the mean plus an exploration bonus proportional to the standard deviation (which shrinks as the action is selected more often). Let $K$ be the number of actions:
+\begin{equation}
+    a_t=\operatorname*{arg\,max}_{1\le i \le K}\;\mu_t(i)+\frac{c\,\sigma_t(i)}{\sqrt{N_t(i)}}
 \end{equation}
-where\begin{itemize}
-    \item $\mu_t(i),\sigma_t(i)$ are the current estimation at time $t$ for the mean and the standard deviation of the distributions of the $i$-th action.
-    \item $c$ is an exploration parameter.
-    \item $N_t(i)$ is the total number of times that the $i$-th action has been selected.
+where
+\begin{itemize}
+    \item $\mu_t(i),\sigma_t(i)$ are the current estimates at time $t$ of the mean and the standard deviation of the distribution of the $i$-th action,
+    \item $c$ is an exploration parameter,
+    \item $N_t(i)$ is the total number of times that the $i$-th action has been selected before time $t$ (each action is played once at the beginning, so that $N_t(i)\ge 1$).
 \end{itemize}

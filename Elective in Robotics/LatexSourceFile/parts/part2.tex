@@ -806,3 +806,267 @@ Since no control input appears in them, these equations define \textbf{condition
     The matrix $B(\q)$ is not uniquely defined: it depends on the choice of coordinates. For example, with a coordinate transformation $\q=f(\mathbf z)$ we have $B_z=\left(\frac{\partial f}{\partial\mathbf z}\right)^{\!\top}B$. Despite that, its maximum rank is fixed and independent of the choice of coordinates (provided the transformation is invertible).
 \end{boxobservation}
 If the matrix $B(\q)$ has maximum rank $m$ but loses rank in some particular configurations, the system is not underactuated; rather, it exhibits an actuation singularity of a fully actuated robot.
+\chapter{Control Problems}
+\section{Control Objectives}
+Given the dynamic model of a robot:\begin{equation}\label{eq:dynamic_model}
+    M(\q)\ddq+\underbrace{\mathbf h(\q,\dq)+\mathbf G(\q)}_{\mathbf n(\q,\dq)}=B(\q)\mathbf u 
+\end{equation}
+where $\q\in\R^m$ is the configuration, $\mathbf u\in\R^p$ is the input and $B(\q)$ is an $m\times p$ matrix, an \textit{input-state trajectory} is a pair of continuous functions: \begin{equation}
+    (\q(t),\dq(t)),\mathbf u(t)
+\end{equation}
+and it is \textit{feasible} if it is a solution to Equation \eqref{eq:dynamic_model}. A state trajectory alone $(\q(t),\dq(t))$ is feasible if there exists an input trajectory $\mathbf u(t)$ that realizes that motion.
+\begin{boxnotation}{}{}
+    If $\q\in\mathcal C$ is the configuration, we may denote the state $\mathbf x=(\q,\dq)$. $\mathbf x$ is a point of the tangent bundle $T\mathcal C$ of $\mathcal C$.
+\end{boxnotation}
+\noindent Basically, there are four families of control problems that we are interested in:\begin{itemize}
+    \item \textbf{Transfer}: We want to define an input trajectory $\mathbf u(t)$ with $t\in[0,T]$ that \textit{transfers} the robot from the starting state $\mathbf x_s$ to a goal state $\mathbf x_f$:
+    \begin{align}
+        \mathbf x(0)&=\mathbf x_s \\
+        \mathbf x(T)&=\mathbf x_f.
+    \end{align}
+    \item \textbf{Equilibrium}: We want to define a feedback control law \begin{equation}
+        \mathbf u = \boldsymbol\kappa(\mathbf x)
+    \end{equation}
+    that makes the state converge to an equilibrium $\mathbf x_e=(\q_e,\mathbf 0)$.
+    \item \textbf{Tracking}: Given a desired state trajectory $\mathbf x_d(t)$, we want to define a time-variant feedback law 
+     \begin{equation}
+        \mathbf u = \boldsymbol\kappa(\mathbf x,t)
+    \end{equation}
+    that nullifies the tracking error:\begin{equation}
+        \lim_{t\rightarrow\infty}\left(\mathbf x(t)-\mathbf x_d(t)\right)=\mathbf 0.
+    \end{equation}
+    \item \textbf{Periodic Orbit}: Given the closed curve $\mathcal O\subset T\mathcal C$ in the state space, parametrically defined\begin{equation}
+        \mathcal O = \{\mathbf x^*(s) \ : \ s\in [0,T^*]\}
+    \end{equation}  
+    we want to define a feedback control law \begin{equation}
+        \mathbf u = \boldsymbol\kappa(\mathbf x)
+    \end{equation}
+    that makes the state converge to the closed curve $\mathcal O$, i.e. by defining the distance:
+    \begin{equation}
+        \text{dist}(\mathbf x,\mathcal O)=\min_{s\in [0,T^*]}\|\mathbf x^*(s)-\mathbf x\|
+    \end{equation}
+    we want our control law to guarantee:\begin{equation}
+         \lim_{t\rightarrow\infty} \text{dist}(\mathbf x(t),\mathcal O)=0.
+    \end{equation}
+\end{itemize}
+Consider \textbf{trajectory tracking}. If we start from an initial state $\mathbf x(0)$ where the error $\mathbf x(0)-\mathbf x_d(0)$ is null, applying only a nominal input $\mathbf u_d(t)$ in open-loop is sufficient to execute perfectly $\mathbf x_d(t)$. To recover from errors, we have to add a feedback term that depends on the measured state:\begin{equation}
+    \mathbf u(t)=\mathbf u_d(t)+\Delta\mathbf u(\mathbf x(t),\mathbf x_d(t),t)
+\end{equation}
+where $\mathbf u_d(t)$ is the input that produces the motion $\mathbf x_d(t)$, i.e. $(\mathbf x_d(t),\mathbf u_d(t))$ is a solution to the dynamic equations. 
+\subsection{Full Actuation}
+For fully actuated robots, where $m=p$, the input matrix $B(\q)$ is square and invertible, for example a manipulator with one motor per joint has $B(\q)=I$. For fully actuated robots, \textbf{in absence of input limits any motion is feasible}: if $\q_d(t)$ is a twice-differentiable function, there always exists $\mathbf u_d(t)$ such that $(\q_d(t),\mathbf u_d(t))$ is a feasible trajectory. This input trajectory is defined by the \textbf{inverse dynamics}:\begin{equation}
+    \mathbf u_d=B^{-1}(\q_d)\left[M(\q_d)\ddq_d+\mathbf n(\q_d,\dq_d)\right].
+\end{equation}
+An equilibrium state $\mathbf x_e=(\q_e,\mathbf 0)$ (where $\dq_e=\mathbf 0$) can be held with a constant input:\begin{equation}
+    \mathbf u_e=B^{-1}(\q_e)\mathbf G(\q_e)
+\end{equation}
+the input is just balancing the potential forces acting on the configuration. De facto, in presence of \textit{torque limits} for the actuators, some configurations, where the motor maximum torque is weaker than the torque produced by gravity, cannot be held; for the same reason, some motions may be unfeasible. 
+\begin{boxobservation}{}{}
+Having a motor on every degree of freedom does not remove the limits
+that come from torque bounds. With bounded inputs, not every twice-differentiable $\q_d(t)$ is feasible: the admissible motions must be searched among those whose inverse-dynamics input stays within the bounds.
+\end{boxobservation}
+The same idea of inverse dynamics is applied in feedback, by using the current configuration. If we define the feedback control:\begin{equation}
+    \mathbf u=B^{-1}(\q)\left[M(\q)\mathbf v+\mathbf n(\q,\dq)\right]
+\end{equation}
+we obtain the following closed-loop system:\begin{equation}
+    \ddq=\mathbf v 
+\end{equation}
+so it becomes a simple double integrator. This control law is called \textbf{feedback linearization (FBL)}, and the new input $\mathbf v$ is chosen to impose a desired reference acceleration. To follow a reference twice-differentiable trajectory $\q_d(t)$ and recover from errors, one can use the FBL control law and define $\mathbf v$ as a PD controller:
+\begin{align}
+    \mathbf v &= \ddq_d + K_D(\dq_d - \dq) + K_P(\q_d - \q)\\
+    \implies \mathbf u &= B^{-1}(\q)\left[M(\q)\left(\ddq_d + K_D(\dq_d - \dq) + K_P(\q_d - \q)\right) + \mathbf n(\q, \dq)\right]\\
+    \implies \ddq &= \ddq_d + K_D(\dq_d - \dq) + K_P(\q_d - \q).
+\end{align}
+Defining the error $\mathbf e=\q_d-\q$, the closed-loop system becomes $\ddot{\mathbf e}+K_D\dot{\mathbf e}+K_P\mathbf e=\mathbf 0$. With positive definite matrices $K_P,K_D$, the error $\mathbf e$ goes exponentially to zero; in absence of error the command $\mathbf u$ becomes $\mathbf u_d$.
+\subsection{Partial Dynamics Cancellation}
+When we apply the feedback linearization, we are basically using the control inputs to \textit{cancel the dynamics}, this often leads to high-magnitude control inputs that may surpass the actuator's limits. In this section we see an example of a control law that does not cancel the dynamics, but uses it to achieve a desired behavior. This control law will result in much smaller-magnitude inputs; even without actuator's limits this property is desirable from an energy-consumption point of view.
+
+Consider the following fully actuated first-order one-dimensional system:\begin{equation}
+    \dot x = x-x^3+u 
+\end{equation}
+with $u$ being the input. With $u=0$, we can plot on the horizontal axis the state and on the vertical axis the resulting velocity:\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth, thick]
+    \draw[->] (-1.3, 0) -- (1.3, 0) node[right] {$x$};
+    \draw[->] (0, -1.6) -- (0, 1.6) node[above] {$\dot{x}$};
+    \draw[blue, very thick, domain=-1.3:1.3, samples=100] 
+        plot (\x, {\x - (\x)^3}) node[right] {$\dot{x} = x-x^3$};
+    \node[below left] at (0,0) {$0$};
+\end{tikzpicture}
+\end{figure}
+\noindent The equilibria are the points where the curve intersects the horizontal axis\begin{equation}
+    x_{e1}=0, \quad x_{e2}=1, \quad x_{e3}=-1
+\end{equation}
+$x_{e1}$ is the only unstable equilibrium. We want to define a control law $u$ that makes $x_{e1}=0$ asymptotically stable, with a desired convergence rate $k>0$.\begin{itemize}
+    \item \textbf{Choice 1)} We cancel the dynamics with feedback linearization:\begin{equation}
+        u_1=x^3-x-kx
+    \end{equation}
+    the closed loop system becomes:\begin{equation}\label{choice_1}
+        \dot x = -kx.
+    \end{equation}
+    \item \textbf{Choice 2)} The cubic term $-x^3$ already pulls the state towards the origin, it is the linear term $x$ that pushes it away, so we remove only the destabilizing linear term:\begin{equation}
+        u_2=-x-kx 
+    \end{equation}
+    the closed loop system becomes:\begin{equation}\label{choice_2}
+        \dot x = -kx-x^3.
+    \end{equation}
+\end{itemize}
+Both the choices achieve the asymptotic stabilization of $x_{e1}=0$. Now let's compare the two laws from an energy-consumption point of view, we use $k=1$ and the initial condition $x(0)=3$. The \textbf{control effort} for a control law $u$ is defined as:\begin{equation}
+    \int_0^\infty u^2dt
+\end{equation}
+both the closed loop systems in Equations \eqref{choice_1} and \eqref{choice_2} can be solved analytically, hence we can compute the state evolution and the control effort. 
+\begin{table}[H]
+    \centering
+\begin{tabular}{c|c|c|}
+\cline{2-3}
+                                              & \textbf{choice 1 (dynamics cancellation)} & \textbf{choice 2  (dynamics exploitation)} \\ \hline
+\multicolumn{1}{|c|}{input at $t=0$}          & 21                                       & -6                                        \\ \hline
+\multicolumn{1}{|c|}{control effort}          & 58.5                                     & 4.6                                       \\ \hline
+\multicolumn{1}{|c|}{time to reach $|x|<0.1$} & 3.4                                      & 2.26                                      \\ \hline
+\end{tabular}
+\end{table}
+Choice 2 is better: we are not cancelling the helpful cubic term and the control effort is way lower. This simple example shows how we should try (when possible) to \textbf{exploit the dynamics} of the system in order to achieve a desired behavior.
+
+Furthermore, the dynamics cancellation requires an exact model of the system. Let $b$ be an unknown value close to 1, so that the real dynamic model is\begin{equation}
+    \dot x = x-bx^3+u.
+\end{equation}
+Without knowing $b$ we assume that it is one, and with the exact cancellation of the assumed model we achieve the closed loop system:\begin{equation}
+    \dot x = -kx+(1-b)x^3 
+\end{equation}
+if the real value of $b$ is smaller than 1, the cubic term becomes destabilizing and every initial state with $|x(0)|>\sqrt{k/(1-b)}$ diverges (the stability is at most local). With the choice 2 instead, the closed loop system becomes\begin{equation}
+    \dot x = -kx-bx^3 
+\end{equation}
+that is still globally asymptotically stable for any $b\ge 0$: this method never uses the true value of $b$, only its sign.\begin{boxobservation}{}{}
+    Exact cancellation needs an exact model. Using a term requires knowing
+much less about it than cancelling it, and this advantage holds for every
+initial condition.
+\end{boxobservation}
+\section{The Passive Equations}
+\begin{boxobservation}{}{}
+In a fully actuated robot, cancelling or using the dynamics is a choice. In
+an underactuated robot part of the dynamics cannot be cancelled, because
+no input acts on it: the choice is made for us, and the only option left is to
+understand that part and use it.
+\end{boxobservation}
+\noindent Now we deal with underactuated systems, where $p<m$. Let 
+\begin{equation}\label{system_underactuated}
+    M(\q)\ddq+\mathbf n(\q,\dq)=B(\q)\mathbf u 
+\end{equation}
+where $B(\q)$ is an $m\times p$ matrix of full column rank. We are interested in the null space of its transpose: $$\ker{B^\top(\q)}$$ that is a subspace of $\R^m$ of dimension $m-p$. First of all let $N(\q)$ be the $m\times(m-p)$ matrix such that its column vectors are a basis for $\ker{B^\top(\q)}$:\begin{equation}
+    \operatorname{span}(N(\q))=\ker{B^\top(\q)}
+\end{equation}
+where $\operatorname{span}(N(\q))$ denotes the set of all the linear combinations of the column vectors of $N(\q)$. By definition of null space:\begin{equation}
+    N^\top(\q)B(\q)={O} 
+\end{equation}
+where ${O} $ denotes the zero matrix. If we pre-multiply Equation \eqref{system_underactuated} by $N^\top(\q)$ we get:\begin{align}
+    & N^\top(\q)\left[M(\q)\ddq+{\mathbf n(\q,\dq)}\right]=N^\top(\q)B(\q)\mathbf u \implies\\ 
+    &\boxed{N^\top(\q)M(\q)\ddq+N^\top(\q)\mathbf n(\q,\dq)=\mathbf 0 }
+\end{align}
+this is a set of $m-p$ equations called the \textbf{Passive Equations}.
+\subsection{Change of Coordinates}
+After having defined what the passive equations are, we want to define a particular coordinate transformation that will transform the model into a new structure where the last $m-p$ equations are exactly the passive equations. First of all let $f$ be a coordinate transformation:\begin{equation}
+    \q=f(\mathbf z)
+\end{equation}
+where $\mathbf z$ is the new set of coordinates, and let $J$ be the Jacobian:\begin{equation}
+    J=\frac{\partial f}{\partial \mathbf z}
+\end{equation}
+that clearly depends on $\q$. Furthermore:\begin{align}
+    &\dq=J\dot{\mathbf z}\\ 
+    &\ddq = J\ddot{\mathbf z}+\dot J\dot{\mathbf z}
+\end{align}
+the dynamic model in the new coordinate system is (for the sake of notation we drop the dependencies on $\q,\dq$):\begin{equation}
+    J^\top M J\ddot{\mathbf z}+J^\top (M\dot J \dot{\mathbf z}+\mathbf h)+J^\top\mathbf G = J^\top B\mathbf u 
+\end{equation}
+by defining:\begin{align}
+    &M_z= J^\top M J\\
+    &\mathbf h_z=J^\top (M\dot J \dot{\mathbf z}+\mathbf h)\\
+    &\mathbf G_z=J^\top\mathbf G\\
+    & B_z= J^\top B.
+\end{align}
+Observe how the structure of the dynamic model is unchanged:\begin{equation}
+    \boxed{M_z(\mathbf z)\ddot{\mathbf z}+\mathbf h_z(\mathbf z,\dot{\mathbf z})+\mathbf G_z(\mathbf z)=B_z(\mathbf z)\mathbf u}.
+\end{equation}
+Recall the passive equations: to obtain them we \textit{define a particular change of coordinates} $f$ such that the transpose of its Jacobian is:\begin{equation}
+    J^\top=\left(\frac{\partial f}{\partial \mathbf z}\right)^\top=\begin{pmatrix}
+        B^\#(\mathbf z)\\ 
+        N^\top(\mathbf z)
+    \end{pmatrix}
+\end{equation}
+where $B^\#=(B^\top B)^{-1}B^\top$ is the pseudoinverse of $B$ (so that $B^\#B=I$). We assume that such a Jacobian is integrable, i.e. that a function $f$ with this Jacobian exists. In this way:\begin{equation}
+    B_z=J^\top B=\begin{pmatrix}
+        B^\#\\ 
+        N^\top
+    \end{pmatrix}B=\begin{pmatrix}
+        B^\#B\\ 
+        N^\top B
+    \end{pmatrix}=\begin{pmatrix}
+       I\\ 
+        O
+    \end{pmatrix}
+\end{equation}
+and the dynamic model becomes:
+\begin{equation}
+    M_z(\mathbf z)\ddot{\mathbf z}+\mathbf h_z(\mathbf z,\dot{\mathbf z})+\mathbf G_z(\mathbf z)=\begin{pmatrix}
+        u_1\\\vdots \\ u_p \\ 0 \\ \vdots \\ 0
+    \end{pmatrix}
+\end{equation}
+With this change of coordinates the first $p$ equations are the \textbf{actuated equations} where the input terms $\mathbf u$ appear, while the last $m-p$ are exactly the \textbf{passive equations}.
+\subsection{Actuated and Passive Coordinates}
+Given the assumption that we can define a coordinate transformation as in the previous subsection, we will assume that underactuated systems are in the following form:\begin{equation}\boxed{
+    \begin{pmatrix}
+        M_{aa}&M_{au}\\
+        M_{ua}&M_{uu}
+    \end{pmatrix}\begin{pmatrix}
+        \ddq_a\\\ddq_u 
+    \end{pmatrix}+\begin{pmatrix}
+        \mathbf n_a\\ 
+        \mathbf n_u 
+    \end{pmatrix}= \begin{pmatrix}
+        \mathbf u\\ \mathbf 0
+    \end{pmatrix}}
+\end{equation}
+where $M_{ua}=M^\top_{au}$. We are ignoring the dependencies on $\q,\dq$ for simplicity of notation. The first $p$ coordinates $\q_a$ are the actuated coordinates, while the last $m-p$ coordinates $\q_u$ are the passive coordinates. The model splits in two sets of equations:\begin{align}
+    &M_{aa}\ddq_a+M_{au}\ddq_u+\mathbf n_a=\mathbf u&\text{(actuated equations)}\\
+    &M_{ua}\ddq_a+M_{uu}\ddq_u+\mathbf n_u=\mathbf 0&\text{(passive equations)}.
+\end{align}
+In the passive equations:\begin{itemize}
+    \item $M_{uu}\ddot{\mathbf{q}}_u$: is the inertia of the passive coordinates.
+    \item $\mathbf{n}_u$: Encapsulates the effects of gravity and centrifugal/Coriolis forces acting on passive coordinates. It represents their natural dynamics.
+    \item $M_{ua}\ddot{\mathbf{q}}_a$: is the inertial coupling. Physically this means that accelerating the motorized joints ($\ddot{\mathbf{q}}_a$) generates an inertial reaction force on the passive joints.
+\end{itemize}
+The inputs $\mathbf u$ don't produce a direct effect on the passive coordinates $\q_u$: a controller can govern passive coordinates only through two distinct channels in time:\begin{itemize}
+    \item Instant Effect (Dynamic Coupling):
+    Acting on $\mathbf{u}$ immediately changes the acceleration $\ddot{\mathbf{q}}_a$ of the motorized joints. Via the term $M_{ua}\ddot{\mathbf{q}}_a$, this acceleration is instantaneously transmitted to the passive equations, imposing an acceleration $\ddot{\mathbf{q}}_u$. It is the only way to make the passive part immediately feel the action of the motors.
+    \item Deferred effect (Natural dynamics):
+    By moving the joints over time, the overall state of the robot changes (positions $\mathbf{q}$ and velocities $\dot{\mathbf{q}}$). This alters the value of the matrix $M_{ua}(\mathbf{q})$ and of the vector $\mathbf{n}_u(\mathbf{q}, \dot{\mathbf{q}})$, allowing us to use gravity and Coriolis forces to get the passive joints where we want them.
+\end{itemize}
+\subsection{Partial Feedback Linearization}
+Let's see how to use the inertial coupling to impose a desired acceleration for the passive coordinates. We rewrite the passive equations as follows:\begin{equation}
+    \ddq_u=-M_{uu}^{-1}(M_{ua}\ddq_a+\mathbf n_u)
+\end{equation}
+we replace this in the actuated equations:\begin{align}
+    &M_{aa}\ddq_a+M_{au}\blueText{\ddq_u}+\mathbf n_a=\mathbf u\implies \\ 
+    &M_{aa}\ddq_a+M_{au}\blueText{(-M_{uu}^{-1}(M_{ua}\ddq_a+\mathbf n_u))}+\mathbf n_a=\mathbf u\implies \\ 
+    &(M_{aa}-M_{au}M_{uu}^{-1}M_{ua})\ddq_a+\mathbf n_a-M_{au}M_{uu}^{-1}\mathbf n_u=\mathbf u
+\end{align}
+the matrix $\bar M=M_{aa}-M_{au}M_{uu}^{-1}M_{ua}$ is the Schur complement of $M_{uu}$ in $M$, so it is positive definite and hence invertible. 
+
+First, in the \textbf{collocated} control, we choose $\mathbf u$ to impose a desired acceleration $\blueText{\mathbf v}$ for the actuated coordinates:\begin{align}
+    &\mathbf u =\bar M\blueText{\mathbf v}+\mathbf n_a-M_{au}M_{uu}^{-1}\mathbf n_u \implies \\ 
+    &\ddq_a=\mathbf v
+\end{align}
+$\mathbf v$ is a new virtual input, and the passive equations become:\begin{equation}
+    M_{ua}\mathbf v+M_{uu}\ddq_u+\mathbf n_u=\mathbf 0
+\end{equation}
+Then, in the \textbf{non-collocated} control, we choose $\mathbf v$ to impose a desired acceleration $\mathbf a$ for the passive coordinates, i.e. we need to solve $M_{ua}\mathbf v=-M_{uu}\mathbf a-\mathbf n_u$. Assuming that $M_{ua}$ has full row rank (which requires $p\ge m-p$), a solution is:\begin{equation}
+    \mathbf v = M^{\#}_{ua}\left(-M_{uu}\mathbf a-\mathbf n_u\right)
+\end{equation}
+where $M_{ua}^\#=M_{ua}^\top(M_{ua}M_{ua}^\top)^{-1}$ is the right pseudoinverse of $M_{ua}$ (when $p=m-p$ it is just $M_{ua}^{-1}$).
+\begin{boxdefinition}{Non-Collocated Partial Feedback Linearization}{}
+    In order to impose a desired acceleration for $\q_u$, we define the following control law:\begin{equation}
+        \boxed{\mathbf u=\bar M M^{\#}_{ua}\left(-M_{uu}\mathbf a-\mathbf n_u\right)+\mathbf n_a-M_{au}M_{uu}^{-1}\mathbf n_u}
+    \end{equation}
+    the resulting closed-loop passive equations are:\begin{equation}
+        \ddq_u=\mathbf a.
+    \end{equation}
+\end{boxdefinition}

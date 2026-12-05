@@ -1,11 +1,17 @@
 \chapter{Planning in MDPs}
 \section{Markov Decision Processes}
-First of all we introduce a \textit{sequential} decision making approach. We see the agent that has to learn the policy as an entity that can interact with the world/environment through actions $a_t$, and can receive from the environment an observation $o_t$ and a reward $r_t$ after each action. The agent interacts at discrete time steps; such discrete interaction generates a \textbf{trajectory} (or history) of tuples (observation-action-reward):\begin{equation}
-    \underbrace{h_t}_{\text{history at time $t$}} = (o_0,a_0,r_1,o_1,a_1,r_2,\dots, r_t,o_t,a_t).
+Let's introduce a \textit{sequential} decision making approach (we will formalize it later):\begin{itemize}
+\item There is a set of states $S$ that describes the environment and a set of actions $A$.
+\item An agent is an entity that can interact with the environment by performing an action at a given state.
+\item Every time the agent chooses an action $a$ on the state $s$, it receives a reward $r$ and translates to a new state $s'$, it also receives an observation of the new state denoted $o$.
+\end{itemize} 
+The objective of the agent is to learn a policy, that is a function that assigns an action to each state: a policy describes the behavior of an agent, i.e. how it interacts with the environment by choosing actions.
+The agent interacts at discrete time steps; such discrete interaction generates a \textbf{trajectory} (or history) of tuples (observation-action-reward):\begin{equation}
+    \underbrace{h_t}_{\text{history at time $t$}} = (o_0,a_0,r_1,o_1,a_1,r_2,\dots,a_{t-1}, r_t,o_t).
 \end{equation}
-We define a state function $s_t=f(h_t)$ that describes the current state of the agent at time $t$ and depends on the history $h_t$ and is typically hidden or unknown.
+We define a state function $s_t=f(h_t)$ that describes the current state of the agent at time $t$, depends on the history $h_t$, and is typically hidden or unknown.
 \begin{boxdefinition}{Markov Assumption}{}
-    A state $s_t$ is \textbf{Markovian} if the future is independent of the past information, given the present state: the probability of ending up in a given state $s_{t+1}$ by applying $a_t$ at time $t$, depends only on the current state $s_t$ and not on the history $h_t$:\begin{equation}
+    A state $s_t$ is \textbf{Markovian} if the future is independent of the past, given the present state: the probability of ending up in a given state $s_{t+1}$ by applying $a_t$ at time $t$, depends only on the current state $s_t$ and not on the history $h_t$:\begin{equation}
         \Prob(s_{t+1} \mid s_t,a_t)=\Prob(s_{t+1} \mid h_t,a_t).
     \end{equation}
 \end{boxdefinition}
@@ -26,10 +32,23 @@ A \textbf{Markov Decision Process (MDP)} is a sequential decision making scheme 
     &s_{t+1}\sim \Prob(\cdot  \mid s_t,a_t)\\
     \text{ or }\quad &s'\sim \Prob(\cdot  \mid s,a)
 \end{align}
-A \textbf{reward} $r_t$ is a scalar signal representing feedback on the actions taken by the agent, and indicates how well an agent is doing at a given time step $t$. The reward is a function of the state and action (reward taken by applying a given action at a given state):\begin{equation}
-    r_{t+1}=R(s_t,a_t).
+\begin{boxnotation}{}{}
+    Also in the following chapters, the transition dynamics may be denoted $p$, in particular:\begin{equation}
+        p(s'\mid s,a)
+    \end{equation}
+    is the probability of ending in $s'$ by applying $a$ on $s$, hence we will also write $s'\sim p(\cdot\mid s,a)$.
+\end{boxnotation}
+A \textbf{reward} $r_t$ is a scalar signal representing feedback on the actions taken by the agent, and indicates how well an agent is doing at a given time step $t$. The reward is a function of the state and action (reward obtained by applying a given action at a given state):\begin{equation}
+    r_{t+1}=R(s_t,a_t)
 \end{equation} 
-We define the \textbf{cost} as the opposite of the reward. Although in reinforcement learning the objective is always to maximize the reward function, the fact that this is the best way to reach a goal is not guaranteed, in fact the so-called \textbf{Reward Hypothesis}:
+also the reward may be stochastic:
+\begin{equation}
+    r_{t+1}\sim R(  \cdot\mid s_t,a_t)
+\end{equation} 
+often, even if the reward is stochastic, we may use $R(s,a)$ to denote the expected value of the reward; for the majority of the algorithms and procedures, we can always replace a stochastic reward with its expected value\begin{equation}
+    R(s,a)=\VA[r_{t+1}\mid s_t=s,a_t=a].
+\end{equation}
+We define the \textbf{cost} as the opposite of the reward. Although in reinforcement learning the objective is always to maximize the reward function, it is not guaranteed that this is the best way to reach a goal. In fact, the so-called \textbf{Reward Hypothesis}:
 \begin{quote}
 ``\textit{all goals can be described as the maximization of expected cumulative reward.}''
 \end{quote}
@@ -41,12 +60,12 @@ remains an open question today.
     where:\begin{itemize}
         \item $S$ is the set of all possible states.
         \item $A$ is the set of all the actions the agent can take.
-        \item $\Prob$ is the transition probability, which defines the dynamics of the environment.
-        \item $R$ is the reward function.
+        \item $\Prob$ is the transition probability, which defines the dynamics of the environment. In some cases the transition function may be deterministic.
+        \item $R$ is the reward function, can be deterministic or stochastic.
         \item $\gamma$ is the \textbf{discount factor}, a real value within the interval $[0, 1)$ that determines the importance of future rewards compared to immediate ones.
     \end{itemize}
 \end{boxdefinition}
-\noindent The behavior of an agent is given by a policy, a function that determines how agents select actions.
+\noindent The behavior of an agent is given by a policy, a function that determines how the agent selects actions.
 \begin{boxdefinition}{Policy}{}
     A \textbf{policy} is a function $\pi:S\to \Delta(A)$ that assigns a distribution over the set of actions to every state.
 \end{boxdefinition}
@@ -56,18 +75,22 @@ remains an open question today.
 \noindent or stochastic:\begin{equation}
     \pi(a \mid s)\in [0,1] \quad \text{ with } \quad \sum_{a\in A}\pi(a \mid s)=1.
 \end{equation}
-We can also write $a\sim \pi(\cdot  \mid  s)$. Let's define the \textbf{probability of a trajectory}: What's the probability of seeing a given trajectory at time $t$ 
+We can also write $a\sim \pi(\cdot  \mid  s)$. Let's define the \textbf{probability of a trajectory}: what is the probability of seeing a given trajectory at time $t$ 
 according to $\pi$ starting at $s_0$? We have the trajectory\begin{equation}
     (s_0,a_0,s_1,\dots,s_t,a_t)
 \end{equation}
 and
 \begin{align}
-    &\Prob^\pi(a_0,s_1,\dots,s_t,a_t \mid s_0)\\
+    &\Prob^\pi(a_0,s_1,\dots,s_t,a_t \mid s_0)\\ \label{traj_prob_c2}
     =& \pi(a_0 \mid s_0)\Prob(s_1 \mid s_0,a_0)\pi(a_1 \mid s_1)\Prob(s_2 \mid s_1,a_1)\dots 
     \Prob(s_t \mid s_{t-1},a_{t-1})\pi(a_t \mid s_t)
 \end{align}
-notice how we added $\pi$ as superscript to denote the fact that this probability depends on the given policy function. We can also define the \textbf{state visitation probability}, i.e. the probability of visiting a particular state $\hat s$ at time $t$ according to $\pi$ starting from $s_0$:\begin{equation}\label{state_visitation}
-    \Prob^\pi_t(s_t=\hat s \mid s_0)=\sum_{a_0,s_1\dots a_{t-1}} \Prob^\pi(s_0,a_0,s_1,\dots,s_t=\hat s).
+notice how we added $\pi$ as superscript to denote the fact that this probability depends on the given policy function.
+\begin{boxobservation}{}{}
+    A policy $\pi$ induces a \textit{distribution on the trajectories} denoted $\rho_\pi(\tau)$, if $\tau=(s_0,a_0,s_1,\dots,s_t,a_t)$ is a trajectory, then $\rho_\pi(\tau)$  is defined as in Equation \eqref{traj_prob_c2}.
+\end{boxobservation}
+We can also define the \textbf{state visitation probability}, i.e. the probability of visiting a particular state $\hat s$ at time $t$ according to $\pi$ starting from $s_0$:\begin{equation}\label{state_visitation}
+    \Prob^\pi_t(s_t=\hat s \mid s_0)=\sum_{a_0,s_1,\dots,s_{t-1},a_{t-1}} \Prob^\pi(a_0,s_1,\dots,a_{t-1},s_t=\hat s\mid s_0).
 \end{equation}
 The summation in equation \eqref{state_visitation} sums over all trajectories of length $t$ that start at $s_0$ and end in $\hat{s}$.
 
@@ -80,10 +103,10 @@ A basic example of a Markov decision process is a robotic manipulator with a han
 \end{itemize}
 \subsection{MDP Horizon}
 In Definition \ref{def:MDP} we introduced a discount factor $\gamma\in[0,1)$. This term weights the importance of immediate rewards with respect to future rewards:\begin{itemize}
-    \item $\gamma=0$: Our agent only cares about immediate rewards.
-    \item $\gamma=1$: Immediate and future rewards are equally important.
+    \item $\gamma=0$: our agent only cares about immediate rewards.
+    \item $\gamma\to 1$: immediate and future rewards become (almost) equally important. The value $\gamma=1$ is excluded from the definition since the infinite sum of rewards may diverge.
 \end{itemize}
-The discount factor is used in the \textbf{Value Function} $V^\pi$, a function that estimates the goodness of a state based on its value. It is also a measure to compare different policies.\begin{boxdefinition}{Value Function}{}
+The discount factor is used in the \textbf{Value Function} $V^\pi$, a function that estimates how good it is to be in a given state when following the policy $\pi$. It is also a measure to compare different policies.\begin{boxdefinition}{Value Function}{}
     The \textbf{Value Function} $V^\pi$ measures the expected cumulative reward (the sum of all future rewards, possibly discounted by the $\gamma$ factor) starting from $s$ and continuing to follow the policy $\pi$ for all subsequent actions. 
     \begin{align}
     V^\pi(s)=&\VA_\pi\left[ 
@@ -95,7 +118,7 @@ The discount factor is used in the \textbf{Value Function} $V^\pi$, a function t
     \right].
 \end{align}
 \end{boxdefinition}
-With $\VA$ we denote the expected value. The value function $V^\pi$ considers all the possible infinite trajectories that are generated by applying $\pi$ starting from the argument $s$, since the transition and the policy are (or might be) stochastic, a probability is assigned to each trajectory, so the expected value is considered, i.e. the sum over the cumulative reward of a given trajectory, weighted by the probability of that trajectory.\bigskip 
+With $\VA$ we denote the expected value. The value function $V^\pi$ considers all the possible infinite trajectories that are generated by applying $\pi$ starting from the argument $s$. Since the transition and the policy are (or might be) stochastic, a probability is assigned to each trajectory $\tau$, so the expected value is considered, i.e. the cumulative reward of a given trajectory $\tau$ weighted by the probability of that trajectory, previously denoted $\rho_\pi(\tau)$.\bigskip 
 
 \noindent \textbf{Example}: Let's assume that there is an MDP with three possible trajectories starting from $s_a$:\begin{align}
     &\text{trajectory 1}: (s_a, a,s_c)\\
@@ -106,15 +129,15 @@ There is only one action (always chosen by the policy) and the reward function i
     &R(s_a,a)=2\\ 
     &R(s_b,a)=1\\ 
     &R(s_c,a)=0
-\end{align} Usually these trajectories are infinite, but in this case we assume that they all end up in $s_c$, an ending state where all actions have a reward of zero with probability 1:\begin{equation}
+\end{align} Usually these trajectories are infinite, but in this case we assume that they all end up in $s_c$, an ending state where all actions have a reward of zero, and the probability of remaining in $s_c$ is 1:\begin{equation}
     \Prob(s_c|s_c,a)=1.
 \end{equation}
-The expected value of the cumulative reward assuming the following probabilities:\begin{align}
+Assuming the following probabilities for the trajectories:\begin{align}
     &\Prob(s_a, a,s_c)=0.2\\
     &\Prob(s_a, a, s_b, a,s_c)=0.1\\
     &\Prob(s_a, a, s_b, a,s_b,a,s_c)=0.7
 \end{align}
-assuming $\gamma=1$ is\begin{equation}
+and letting $\gamma=1$ (which is allowed here since every trajectory has a finite cumulative reward), the expected value of the cumulative reward is:\begin{equation}
     2\cdot 0.2+3\cdot 0.1+ 4\cdot 0.7=3.5.
 \end{equation}
 The Action-Value function $Q^\pi$ goes one step further than $V^\pi$, tying the value not only to the state, but also to the action you choose to take.
@@ -127,6 +150,7 @@ The Action-Value function $Q^\pi$ goes one step further than $V^\pi$, tying the 
     \right].
 \end{align}
 \end{boxdefinition}
+Practically, $Q^\pi(s,a)$ considers the immediate reward given by applying $a$ in $s$, and then the value of the next state given by the transition. Since there are multiple possible next states (the transition is stochastic), we have to consider the expected value.
 \begin{boxtheorem}{The Bellman Equation}{}
     The value of a certain state can be expanded in terms of the 
 current reward and the value of the next states according to 
@@ -136,33 +160,33 @@ the policy:\begin{equation}\label{Bellman_V}
    \right].
 \end{equation}
 \end{boxtheorem}
-\noindent The Bellman equation can be applied to the action-value function:\begin{equation}\label{Bellman_Q}
+\noindent The Bellman equation can be applied to the action-value function, for a deterministic reward:\begin{equation}\label{Bellman_Q}
     Q^\pi(s,\greenText{a})=R(s,\greenText{a})+\gamma\sum_{s'\in S}\Prob(s' \mid s,\greenText{a})V^\pi(s').
 \end{equation}
-In Equation \eqref{Bellman_V} $V^\pi$ is a function of $s$ and $\pi(s)$ while in equation \eqref{Bellman_Q} $Q^\pi$ is a function of $s$ and $a$ (as highlighted by the \greenText{ green } characters). As a result of these equations we have the following identity:
+In Equation \eqref{Bellman_V} the action $\greenText{a}$ is averaged according to $\pi(\cdot\mid s)$, while in Equation \eqref{Bellman_Q} the action $\greenText{a}$ is an argument of $Q^\pi$ and is fixed (as highlighted by the \greenText{ green } characters). As a result of these equations we have the following identity:
 \begin{equation}
     V^\pi(s)=\sum_{a\in A}\pi(a \mid s)Q^\pi(s,a)
 \end{equation}
 if $\pi$ is deterministic:
 \begin{equation}
-    V^\pi(s)=Q^\pi(s,\pi(s))
+    V^\pi(s)=Q^\pi(s,\pi(s)).
 \end{equation}
-$V^\pi$ can be expressed in terms of $Q^\pi$. One last quantity that we introduce is the following.
-\begin{boxdefinition}{Discounted State-Action Distribution}{}
+Hence $V^\pi$ can be expressed in terms of $Q^\pi$. One last quantity that we introduce is the following.
+\begin{boxdefinition}{Discounted State-Action Distribution}{disc_state_act_dist}
     The discounted state-action distribution quantifies how often (and with what discounted time weight) the pair $(s, a)$ is visited along the entire infinite horizon.
     \begin{equation}
         d_{s_0}^\pi(s,a)=(1-\gamma)\sum_{h=0}^\infty \gamma^h\Prob^\pi(s_h = s \mid s_0)\pi(a \mid s).
     \end{equation}
     Since there is a discount factor $\gamma < 1$, events that occur far away in time matter less and less.
 \end{boxdefinition}
-$\Prob^\pi(s_h = s \mid s_0)\pi(a \mid s)$ is the exact probability of being in state $s$ and executing action $a$ exactly at time step $h$, conditioned on having started in $s_0$ and having followed the $\pi$ policy for all previous steps.
+$\Prob^\pi(s_h = s \mid s_0)\pi(a \mid s)$ is the exact probability of being in state $s$ and executing action $a$ exactly at time step $h$, conditioned on having started in $s_0$ and having followed the policy $\pi$ for all previous steps.
 \section{Optimality of a Policy}
-For an infinite horizon MDP there always exists a deterministic \textbf{optimal policy} $\pi^\star$ that satisfies:\begin{equation}
-    V^{\pi^\star}(s)\ge V^\pi(s), \quad \forall s, \ \forall \pi
+For an infinite horizon MDP (with finite $S$ and $A$) there always exists a deterministic \textbf{optimal policy} $\pi^*$ that satisfies:\begin{equation}
+    V^{\pi^*}(s)\ge V^\pi(s), \quad \forall s, \ \forall \pi
 \end{equation}
-This means that the policy $\pi^\star$ is the one that guarantees the greatest expected reward, since it dominates all other policies in each state. We will use also the following notation:\begin{align}
-    &V^{\pi^\star}=V^*\\ 
-    &Q^{\pi^\star}=Q^*.
+This means that the policy $\pi^*$ is the one that guarantees the greatest expected reward, since it dominates all other policies in each state. We want to find the policy that maximizes the expected reward, we will also use the following notation:\begin{align}
+    &V^{\pi^*}=V^*\\ 
+    &Q^{\pi^*}=Q^*.
 \end{align}
 The \textbf{Bellman Optimality} condition states that:\begin{equation}\label{BellmanOptimality}
     V^*(s)=\max_{a\in A}Q^*(s,a).
@@ -181,62 +205,78 @@ We assume that $V^*$ is known in the states $s'$ and $s''$. We want to try $a'$ 
 Now we can use the identity in Equation \eqref{BellmanOptimality} to compute $V^*(s)$:\begin{equation}
     V^*(s)=\max\{Q^*(s,a'), \ Q^*(s,a'')\}.
 \end{equation}
-\begin{boxtheorem}{Bellman Optimality (Existence)}{}
-    Let $\gamma\in[0,1)$. The optimal value function $V^*(s)$ satisfies the nonlinear Bellman equation:
+This example intuitively illustrates how \textit{the optimal value propagates back} in an MDP, this is the core of \textbf{dynamic programming}: if we already know the optimal value of future states we can exactly calculate the optimal value of the current state without having to explore the entire future decision tree.
+\begin{boxtheorem}{Bellman Optimality Equation and Optimal Policy}{}
+    Let $S$ and $A$ be finite state and action spaces, and let $\gamma \in [0,1)$. The optimal value function $V^*(s) = \max_{\pi} V^{\pi}(s)$ satisfies the nonlinear Bellman optimality equation:
     \begin{equation}\label{BellmanEquation}
-        V^*(s) = \max_{a \in {A}} \left[ R(s,a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V^*(s') \right]
+        V^*(s) = \max_{a \in A} \left[ R(s,a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right], \quad \forall s \in S.
     \end{equation}
-    hence the policy:\begin{equation}\label{optimal_policy}
-        \hat \pi(s) = \operatorname*{arg\,max}_{a\in A} Q^*(s,a)
+    Moreover, defining the optimal action-value function $Q^*(s,a) = R(s,a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s')$, the deterministic greedy policy
+    \begin{equation}\label{optimal_policy}
+        \hat{\pi}(s) =\operatorname*{arg\,max}_{a \in A} Q^*(s,a)
     \end{equation}
-    is the optimal policy: $V^{\hat \pi}=V^*$.
+    is the optimal policy, i.e., $V^{\hat{\pi}}(s) = V^*(s)$ for all $s \in S$.
 \end{boxtheorem}
-\noindent\textit{Proof}: First we prove that $V^*$ satisfies the Bellman Equation \eqref{BellmanEquation}.
-For a generic policy $\pi$, we can write the Bellman equation by isolating the first action $a\sim\pi(\cdot \mid s)$:\begin{equation}
-    V^\pi(s) = \sum_{a \in {A}} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V^\pi(s') \right].
+
+\noindent\textit{Proof}: First, we prove that $V^*$ satisfies the Bellman optimality equation \eqref{BellmanEquation} by showing both inequalities ($\le$ and $\ge$).
+For any  policy $\pi$, we can expand its value function by isolating the first action $a \sim \pi(\cdot \mid s)$:
+\begin{equation}\label{BellmanExpectationGeneric}
+    V^\pi(s) = \sum_{a \in A} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^\pi(s') \right].
 \end{equation}
-The optimal value function can be written as follows:\begin{equation}
-    V^*(s)=\max_\pi\sum_{a \in {A}} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V^\pi(s') \right].
-\end{equation}
-Consequently, the maximum over $\pi$ coincides with the maximization over a single action $a \in {A}$ by placing $V^*(s')$ in the future steps:\begin{equation}
-    V^*(s) = \max_{a \in {A}} \left[ R(s, a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V^*(s') \right]
-\end{equation}
-hence $V^*$ satisfies the Bellman equation. Now we have to prove that $\hat \pi$ is the optimal policy. We define the deterministic policy $\hat\pi$ as in Equation \eqref{optimal_policy}. Since $\hat\pi(s)$ selects the action that maximizes $Q^*$ we can write:\begin{align}
-    V^*(s) =&\max_{a \in {A}} \left[ R(s, a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V^*(s') \right]\\ =&R(s, \hat{\pi}(s)) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) V^*(s').\label{hatPi}
-\end{align}
-On the other hand, from the Bellman expectation equation applied to $\hat \pi$ we can write:\begin{equation}\label{expectation}
-    V^{\hat{\pi}}(s) = R(s, \hat{\pi}(s)) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) V^{\hat{\pi}}(s')
-\end{equation}
-if we subtract \eqref{expectation} from \eqref{hatPi} we get:\begin{equation}
-    V^*(s) - V^{\hat{\pi}}(s) = \gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \Big( V^*(s') - V^{\hat{\pi}}(s') \Big).
-\end{equation}
-Now we take the absolute value of both sides:
-\begin{equation}
-    |V^*(s) - V^{\hat{\pi}}(s)| = \big\vert{}\gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \Big( V^*(s') - V^{\hat{\pi}}(s') \Big)\big\vert{}.
-\end{equation}
-By the triangle inequality:
-\begin{align}  
-     |V^*(s) - V^{\hat{\pi}}(s)| =&\big\vert{}\gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \Big( V^*(s') - V^{\hat{\pi}}(s') \Big)\big\vert{}\\
-    \le&\gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \big\vert{} V^*(s') - V^{\hat{\pi}}(s')\big\vert{}\\ 
-    \le&\gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \| V^* - V^{\hat{\pi}}\|_\infty
-\end{align}
-we used the $L_\infty$ norm, the following inequality holds:
-\begin{equation}
-    |V^*(s) - V^{\hat{\pi}}(s)| \le \gamma \sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s)) \|V^* - V^{\hat{\pi}} \|_\infty.
-\end{equation}
-$\|V^* - V^{\hat{\pi}} \|_\infty$ is constant and $\displaystyle\sum_{s' \in {S}} \Prob(s' \mid s, \hat{\pi}(s))=1$, hence
-\begin{equation}
-    |V^*(s) - V^{\hat{\pi}}(s)| \le \gamma\|V^* - V^{\hat{\pi}} \|_\infty.
-\end{equation}
-this holds for each $s$ hence:
+Since $V^\pi(s') \le V^*(s')$ for all $s' \in S$ by definition of $V^*$, and since a convex combination cannot exceed the maximum element, we obtain:
 \begin{align}
-    &\|V^* - V^{\hat{\pi}} \|_\infty \le \gamma\|V^* - V^{\hat{\pi}} \|_\infty\implies \\ 
-    &\|V^* - V^{\hat{\pi}} \|_\infty=0\implies \\ 
-    &V^{\hat{\pi}}(s)=V^*(s), \quad \forall s.
+    V^\pi(s) &\le \sum_{a \in A} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right] \\
+    &\le \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].
 \end{align}
+Taking the maximum over all policies $\pi$ on the left-hand side yields the first inequality:
+\begin{equation}\label{ineq_le}
+    V^*(s) \le \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].
+\end{equation}
+
+\noindent To prove the reverse inequality, fix an arbitrary state $s \in S$ and let
+\begin{equation}
+    a^* \in \operatorname*{arg\,max}_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].
+\end{equation}
+For each possible next state $s' \in S$, let $\pi_{s'}$ be an optimal policy starting from $s'$, so that $V^{\pi_{s'}}(s') = V^*(s')$. Consider the (possibly non-stationary) policy $\tilde{\pi}$ that selects action $a^*$ at the first step in state $s$, and then follows $\pi_{s'}$ from the second step onward whenever the system transitions to $s'$. Since $V^*(s)$ upper-bounds the value of any policy, we have:
+\begin{align}
+    V^*(s) \ge V^{\tilde{\pi}}(s) &= R(s, a^*) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a^*) V^{\pi_{s'}}(s') \\
+    &= R(s, a^*) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a^*) V^*(s') \\
+    &= \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].\label{ineq_ge}
+\end{align}
+Combining \eqref{ineq_le} and \eqref{ineq_ge}, we conclude that $V^*$ satisfies \eqref{BellmanEquation}.
+
+\medskip
+\noindent Second, we prove that the stationary policy $\hat{\pi}$ defined in \eqref{optimal_policy} is optimal. Since $\hat{\pi}(s)$ attains the maximum in $Q^*(s,a)$, Equation \eqref{BellmanEquation} can be rewritten as:
+\begin{align}
+    V^*(s) &= \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right] \\
+    &= R(s, \hat{\pi}(s)) + \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) V^*(s').\label{hatPi}
+\end{align}
+On the other hand, applying the Bellman expectation equation to $\hat{\pi}$ gives:
+\begin{equation}\label{expectation}
+    V^{\hat{\pi}}(s) = R(s, \hat{\pi}(s)) + \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) V^{\hat{\pi}}(s').
+\end{equation}
+Subtracting \eqref{expectation} from \eqref{hatPi} yields:
+\begin{equation}
+    V^*(s) - V^{\hat{\pi}}(s) = \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) \Big( V^*(s') - V^{\hat{\pi}}(s') \Big).
+\end{equation}
+Taking the absolute value of both sides and applying the triangle inequality, together with the definition of the $L_\infty$ norm $\|f\|_\infty = \max_{s' \in S} |f(s')|$, we obtain:
+\begin{align}
+    |V^*(s) - V^{\hat{\pi}}(s)| &= \left\vert \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) \Big( V^*(s') - V^{\hat{\pi}}(s') \Big) \right\vert \\
+    &\le \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) \big\vert V^*(s') - V^{\hat{\pi}}(s') \big\vert \\
+    &\le \gamma \sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) \| V^* - V^{\hat{\pi}} \|_\infty.
+\end{align}
+Since $\|V^* - V^{\hat{\pi}}\|_\infty$ does not depend on $s'$ and $\sum_{s' \in S} \Prob(s' \mid s, \hat{\pi}(s)) = 1$, this simplifies to:
+\begin{equation}
+    |V^*(s) - V^{\hat{\pi}}(s)| \le \gamma \|V^* - V^{\hat{\pi}}\|_\infty, \quad \forall s \in S.
+\end{equation}
+Taking the maximum over $s \in S$ on the left-hand side gives:
+\begin{equation}
+    \|V^* - V^{\hat{\pi}}\|_\infty \le \gamma \|V^* - V^{\hat{\pi}}\|_\infty \implies (1 - \gamma) \|V^* - V^{\hat{\pi}}\|_\infty \le 0.
+\end{equation}
+Because $\gamma \in [0,1)$ implies $1 - \gamma > 0$ and norms are non-negative, it follows that $\|V^* - V^{\hat{\pi}}\|_\infty = 0$, and therefore $V^{\hat{\pi}}(s) = V^*(s)$ for all $s \in S$.
 \hfill$\blacksquare$
 \begin{boxtheorem}{Bellman Optimality (Uniqueness)}{}
-    Let $\gamma\in[0,1)$. If a value function $V$ satisfies the Bellman equation:\begin{equation}
+     Let $S$ and $A$ be finite state and action spaces, and let $\gamma\in[0,1)$. If a value function $V$ satisfies the Bellman optimality equation:\begin{equation}
        V(s) = \max_{a \in A} \left[ R(s,a) + \gamma \sum_{s' \in {S}} \Prob(s' \mid s, a) V(s') \right] \quad \forall s \in {S}
     \end{equation}
     then $V(s)=V^*(s)$ for all $s\in S$ ($V$ is the value function of the optimal policy).
@@ -282,13 +322,15 @@ This holds since $\gamma\in[0,1)$, hence $(1-\gamma)> 0$. By definition:\begin{a
 
 This formulation reduces the multi-step problem to a one-step greedy choice plus the continuation value $V(s')$. By uniqueness of the fixed point, any function $V$ satisfying this optimality equation coincides with $V^*$.
 \section{Value iteration}
-We have seen how the value function estimates the goodness of a state based on its value, by applying a given policy, hence it is also a measure to compare policies.\begin{equation}
-    V^\pi(s_t)=\VA_\pi[r_t+\gamma r_{t+1}+\gamma^2 r_{t+2}\dots\mid s_t]=\VA\left[
-        \sum_{h=0}^{\infty}\gamma^hr_{h}\mid  
+We have seen how the value function estimates the goodness of a state by applying a given policy, hence it is also a measure to compare policies.\begin{equation}
+    V^\pi(s_t)=\VA_\pi[r_{t+1}+\gamma r_{t+2}+\gamma^2 r_{t+3}+\dots\mid s_t]=\VA\left[
+        \sum_{h=0}^{\infty}\gamma^hr_{h+1}\mid  
         s_0=s_t,\ a_h=\pi(s_h),\ s_{h+1}\sim p(\cdot\mid s_h,a_h)
     \right].
 \end{equation}
-\noindent About the notation: from now we will also use $p(\cdot\mid s_h,a_h)$ to denote the probability instead of the symbol $\Prob$.
+\begin{boxnotation}{}{}
+    From now on we will also use $p(\cdot\mid s_h,a_h)$ to denote the probability of a transition instead of the symbol $\Prob$. Furthermore if $r=R(s,a)$ is the scalar reward, we may also write directly $r(s,a)$.
+\end{boxnotation}
 \subsection{Exact Policy Evaluation}
 In this section we will describe a method to \textit{compute exactly the value function} $V^\pi$ of a given policy $\pi$, by assuming that the reward function is deterministic, and the transition probabilities are known.
 For all the states, the Bellman expectation equation holds:\begin{equation}
@@ -299,15 +341,15 @@ with the explicit expression of the expected value being:
     V^\pi(s)=
     r(s,\pi(s))+\gamma\sum_{s'\in S}V^\pi(s')p(s'|s,\pi(s))
 \end{equation}
-this can be written as a system of $|S|$ equations (one for each state), hence the value function $V^\pi$ and the rewards $\mathbf r^\pi$ can be seen as vectors in $\R^m$:\begin{equation}
+this can be written as a system of $|S|$ equations (one for each state). Let $m=|S|$ and let $s_1,\dots,s_m$ be the states, then the value function $V^\pi$ and the rewards $r^\pi$ can be seen as vectors in $\R^m$:\begin{equation}
     \mathbf V^\pi=\begin{pmatrix}
         V^\pi(s_1)\\\vdots\\ V^\pi(s_m)
     \end{pmatrix},\quad 
     \mathbf r^\pi=\begin{pmatrix}
        r(s_1,\pi(s_1))\\\vdots\\ r(s_m,\pi(s_m))
-    \end{pmatrix}
+    \end{pmatrix}.
 \end{equation}
-by defining $m=|S|$. Then, for the transition probabilities we have the $m\times m$ matrix $P^\pi$ defined as follows:\begin{equation}
+Then, for the transition probabilities we have the $m\times m$ matrix $P^\pi$ defined as follows:\begin{equation}
     P^\pi(i,j)=p(s_j\mid s_i,\pi(s_i))
 \end{equation} 
 The element at row $i$ and column $j$ represents the conditional probability $p(s_j \vert{} s_i, \pi(s_i))$ of moving from state $s_i$ to state $s_j$ (given by the transition function):
@@ -318,42 +360,50 @@ The element at row $i$ and column $j$ represents the conditional probability $p(
          p(s_1\mid s_m,\pi(s_m))&\dots&p(s_m\mid s_m,\pi(s_m))
      \end{pmatrix}
 \end{equation}
-hence the Bellman expectation can be expressed in matrix form:\begin{equation}
+hence the Bellman expectation equation can be expressed in matrix form:\begin{equation}
     \mathbf V^\pi=\mathbf r^\pi+\gamma P^\pi \mathbf V^\pi
 \end{equation}
-if the rewards $\mathbf r^\pi$ and the transition probabilities $P^\pi$ are known, we can solve this system of equations for $\mathbf V^\pi$ by inverting the matrix:\begin{equation}
+if the rewards $\mathbf r^\pi$ and the transition probabilities $P^\pi$ are known, we can solve this system of equations for $\mathbf V^\pi$ by inverting the matrix $I-\gamma P^\pi$ (which is invertible since $\gamma<1$ and $P^\pi$ is a stochastic matrix):\begin{equation}
      \mathbf V^\pi=(I-\gamma P^\pi)^{-1}\mathbf r^\pi. 
 \end{equation}
-If $m=|S|$ is big (large number of states) this inversion becomes computationally expensive, since the number of operations is in $O(m^3)$.
+If $m=|S|$ is big (large number of states) this inversion becomes computationally expensive, since the number of operations is in $O(m^3)$. Despite that, this shows how the value function is exactly computable by solving a system of linear equations if the transition probabilities are known. The reward may also be stochastic, as already said, we can replace it with its expected value.
 \subsection{Fixed Point Iteration}
 We will describe a computationally less expensive method to compute $V^\pi(s)$ for each $s$. Given a metric space $M$ and a function $f:M \rightarrow M$, a point $\mathbf x\in M$ is called \textbf{fixed} if:\begin{equation}
     f(\mathbf x)=\mathbf x.
 \end{equation}
 These points are related to a particular class of functions.
 \begin{boxdefinition}{Contraction Mapping}{}
-    A function $f:M \rightarrow M$ is a contraction mapping if  there exists a constant $k\in [0,1)$ such that, for every pair of points $\mathbf x,\mathbf y$ the following condition holds:\begin{equation}
+    A function $f:M \rightarrow M$ is a contraction mapping if  there exists a constant $k\in [0,1)$ such that, for every pair of points $\mathbf x,\mathbf y\in M$ the following condition holds:\begin{equation}
         \|f(\mathbf x)-f(\mathbf y)\|\le k\|\mathbf x-\mathbf y\|
     \end{equation}
 \end{boxdefinition}
+\noindent
+A contraction mapping always brings two points on which it is applied closer.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/contraction.eps}
+\end{figure}
 \noindent The following result is crucial.
 \begin{boxtheorem}{Banach}{}
-    If $f:M\rightarrow M$ is a contraction mapping and $M$ is complete, then there exists a unique fixed point $\mathbf x^*\in M$
+    If $f:M\rightarrow M$ is a contraction mapping and $M$ is a non-empty complete metric space, then there exists a unique fixed point $\mathbf x^*\in M$
   $$
         f(\mathbf x^*)=\mathbf x^*
 $$
-    and, by starting from an arbitrary $\mathbf x_0\in M$, and applying iteratively  $$\mathbf x_{i+1}=f(\mathbf x_i)$$ for $i=0,1,\dots \infty$, the sequence will converge to $\mathbf x^*$.
+    and, by starting from an arbitrary $\mathbf x_0\in M$, and applying iteratively $$\mathbf x_{i+1}=f(\mathbf x_i)$$ for $i=0,1,\dots$, the sequence converges to $\mathbf x^*$.
 \end{boxtheorem}
-\noindent In the simplest case, the contraction mapping $f$ is just a matrix $O$:
+\noindent
+The theorem states that a contraction mapping is a sort of ``attractor'' for a given fixed point.
+In the simplest case, the contraction mapping $f$ is an affine map $\mathbf x\mapsto \mathbf b+O\mathbf x$, where $O$ is a matrix such that
 \begin{equation}
         \|O\mathbf x-O\mathbf y\|\le \gamma \|\mathbf x-\mathbf y\|
 \end{equation}
-instead of $k$ we are  using the discount factor $\gamma\in [0,1)$. We will use the fact that the value function $\mathbf V^\pi$ \textbf{is a fixed point} of a given operator, and can be found by applying that operator (that is a contraction mapping) iteratively.\bigskip 
+instead of $k$ we are using the discount factor $\gamma\in [0,1)$. We will use the fact that the value function $\mathbf V^\pi$ \textbf{is a fixed point} of a given operator, and can be found by applying that operator (that is a contraction mapping) iteratively.\bigskip 
 
 
-The metric space we work in, of which $\mathbf V^\pi$ is part, is $\R^m$. The contraction mapping $\mathcal B$ that we will use is the following:\begin{equation}
-    \mathcal B(\mathbf x)=\mathbf r^\pi+\gamma P^\pi\mathbf x
+The metric space we work in, of which $\mathbf V^\pi$ is part, is $\R^m$ equipped with the $L_\infty$ norm. The contraction mapping $\mathcal B$ that we will use is the following:\begin{equation}\label{bellman_operator}
+    \boxed{\mathcal B(\mathbf x)=\mathbf r^\pi+\gamma P^\pi\mathbf x}
 \end{equation}
-this is an affine operator, defined through the rewards $\mathbf r^\pi$ and the probabilities of the transitions $P^\pi$. The value function $V^\pi$ is \textbf{the fixed point of} $\mathcal B$. Hence we have an iterative algorithm.
+this is an affine operator, defined through the rewards $\mathbf r^\pi$ and the probabilities of the transitions $P^\pi$. The value function $\mathbf V^\pi$ is \textbf{the fixed point} in $\R^m$ associated to the operator $\mathcal B$. Hence we have an iterative algorithm.
 
 \begin{algorithm}[H]
 \caption{Fixed Point Iteration}\label{alg:fixed_point_iteration}
@@ -369,21 +419,35 @@ this is an affine operator, defined through the rewards $\mathbf r^\pi$ and the 
 \noindent We can stop the iterations when the difference between $\mathbf V_{t+1}$ and $\mathbf V_{t}$ is less than a defined threshold $\epsilon$:\begin{equation}
     \text{stop if }\|\mathbf V_{t+1}-\mathbf V_{t}\|\le\epsilon.
 \end{equation}
-We have to prove the fact that the Algorithm \ref{alg:fixed_point_iteration} converges to the value function $\mathbf V^\pi$.
+We have to prove that Algorithm \ref{alg:fixed_point_iteration} converges to the value function $\mathbf V^\pi$.
+\begin{boxnotation}{}{}
+    We denote $V_t(s)$ the component of $\mathbf V_t$ relative to the state $s$ (that is just the $s$-th component of $\mathbf V_t$). $\mathbf V_t$ is just a vector representation of the value function while $V_t : s\mapsto \R$ is the map representation:\begin{equation}
+        \mathbf V_t = \begin{pmatrix}
+            V_t(1)&\dots&V_t(m)
+        \end{pmatrix}^\top
+    \end{equation}
+    where the states are represented as integers between $1$ and $m$.
+    The Bellman operator is defined as an affine operator in $\R^m$ with the vector notation, it can be analogously defined also for the map notation:\begin{align}
+        &\mathbf V_{t+1}=\mathcal B(\mathbf V_t)\\
+        \implies & V_{t+1}(s)= [\mathcal B V_t](s)
+    \end{align}
+    $V_{t+1}=\mathcal B V_t$ is just the map representation of $\mathbf V_{t+1}$. Furthermore, if $\mathbf e_s$ is the $s$-th vector of the canonical basis in $\R^m$, one can simply write:\begin{equation}
+        V_t(s)=\mathbf e_s^\top\mathbf V_t.
+    \end{equation}
+\end{boxnotation}
 \begin{boxtheorem}{Iterative Policy Evaluation}{}
     Let $\mathbf V_0$ be our starting guess for the value function $\mathbf V^\pi$, and\begin{equation}
-        \mathbf V_{t+1}=\mathcal B ( \mathbf V_t).
+        \mathbf V_{t+1}=\mathcal B ( \mathbf V_t)=\mathbf r^\pi+\gamma P^\pi\mathbf V_t.
     \end{equation}
-    We denote $V_t(s)$ the component of $\mathbf V_t$ relative to the state $s$.
     For each single state $s\in S$ we have:\begin{equation}\label{iterative_policy_eval}
-        |[\mathcal BV_t](s)-\mathcal [BV^\pi](s)|=|V_{t+1}(s)-V^\pi(s)|\le\gamma^{t+1}\|
+        |[\mathcal BV_t](s)- [\mathcal BV^\pi](s)|=|V_{t+1}(s)-V^\pi(s)|\le\gamma^{t+1}\|
         \mathbf V_0-\mathbf V^\pi\|_\infty.
     \end{equation}
 \end{boxtheorem}
 \noindent\textit{Proof}:
 If Equation \eqref{iterative_policy_eval} holds, by applying $\mathcal B$ for a large number of steps $(t\rightarrow\infty)$, we would have:\begin{align}
     &\lim_{t\rightarrow\infty}|V_{t+1}(s)-V^\pi(s)|\le\lim_{t\rightarrow\infty}\gamma^{t+1}\|
-        \mathbf V_0-\mathbf V^\pi\|\implies \lim_{t\rightarrow\infty} |V_{t+1}(s)-V^\pi(s)|=0\\ 
+        \mathbf V_0-\mathbf V^\pi\|_\infty\implies \lim_{t\rightarrow\infty} |V_{t+1}(s)-V^\pi(s)|=0\\ 
         &\implies  \lim_{t\rightarrow\infty}V_{t}(s)=V^\pi(s),\quad \forall s\in S
 \end{align} 
 Let's start with the proof, the following reasoning holds for all the states $s\in S$. We have \begin{equation}
@@ -403,12 +467,12 @@ $r(s,\pi(s))$ can be canceled:\begin{equation}
    -\gamma\sum_{s'\in S}V^\pi(s')p(s'\mid s,\pi(s))\right|
 \end{equation}
 the two terms are summing over the same set hence:\begin{equation}
-      \left|\gamma\sum_{s'\in S}V_t(s')p(s'\mid s,\pi(s))
-   -V^\pi(s')p(s'\mid s,\pi(s))\right|
+      \left|\gamma\sum_{s'\in S}\Big(V_t(s')p(s'\mid s,\pi(s))
+   -V^\pi(s')p(s'\mid s,\pi(s))\Big)\right|
 \end{equation}
 we apply the triangle inequality:\begin{align}
-    & \left|\gamma\sum_{s'\in S}V_t(s')p(s'\mid s,\pi(s))
-   -V^\pi(s')p(s'\mid s,\pi(s))\right|\\[1.5ex]
+    & \left|\gamma\sum_{s'\in S}\Big(V_t(s')p(s'\mid s,\pi(s))
+   -V^\pi(s')p(s'\mid s,\pi(s))\Big)\right|\\[1.5ex]
    \le & \gamma\sum_{s'\in S}\left|V_t(s')p(s'\mid s,\pi(s))
    -V^\pi(s')p(s'\mid s,\pi(s))\right|
 \end{align}
@@ -434,45 +498,64 @@ We have obtained the following inequality\begin{equation}
 since it holds for each $s$, we switch to the $L_\infty$ norm:\begin{equation}
     \|V_{t+1}-V^\pi\|_\infty\le  \gamma\|V_t-V^\pi\|_\infty
 \end{equation}
-hence:\begin{equation}
-     \|V_{t+1}-V^\pi\|_\infty\le  \gamma\|V_t-V^\pi\|_\infty\le\gamma^{t+1}\|V_0-V^\pi\|_\infty.
+hence, by induction:\begin{equation}
+     \|V_{t+1}-V^\pi\|_\infty\le  \gamma\|V_t-V^\pi\|_\infty\le\dots\le\gamma^{t+1}\|V_0-V^\pi\|_\infty.
 \end{equation}
 \hfill$\blacksquare$\bigskip
 
-\noindent The computational cost of finding an $\epsilon$-accurate value function is in $O(m^2\ln\frac{1}{\epsilon})$.\bigskip
+\noindent Each iteration costs $O(m^2)$ (a matrix-vector product) and $O\!\left(\frac{\ln(1/\epsilon)}{1-\gamma}\right)$ iterations are sufficient, hence the computational cost of finding an $\epsilon$-accurate value function is in $O\!\left(m^2\frac{\ln(1/\epsilon)}{1-\gamma}\right)$.\bigskip
 
-Now that we know how to compute the value function of a given policy, we are interested in finding the optimal policy $\pi^*$. We can perform a brute force search, by listing all the possible policies and evaluating their value function, but this would be computationally unfeasible, in the order of $O(|A|^m\cdot m^3)$, where $m=|S|$.
+Now that we know how to compute the value function of a given policy, we are interested in finding the optimal policy $\pi^*$. We can perform a brute force search, by listing all the possible deterministic policies and evaluating their value function, but this would be computationally unfeasible, in the order of $O(|A|^m\cdot m^3)$, where $m=|S|$.
 We can use the Bellman optimality equation:\begin{equation}
-    V^*(s) = \max_{a \in {A}} \left[ R(s,a) + \gamma \sum_{s' \in {S}} p(s' \mid s, a) V^*(s') \right].
+    V^*(s) = \max_{a \in {A}} \left[ r(s,a) + \gamma \sum_{s' \in {S}} p(s' \mid s, a) V^*(s') \right].
 \end{equation}
-We define the operator $\mathcal B$ as the Bellman optimality equation:\begin{equation}
-    [\mathcal BV](s)=\max_{a \in {A}} \left[ R(s,a) + \gamma \sum_{s' \in {S}} p(s' \mid s, a) V(s') \right].
+We define a \textit{new operator} $\mathcal B^\star$, that is the Bellman optimality equation:\begin{equation}\label{bellman_opt_operator}
+    \boxed{[\mathcal B^\star V](s)=\max_{a \in {A}} \left[ r(s,a) + \gamma \sum_{s' \in {S}} p(s' \mid s, a) V(s') \right]}.
 \end{equation}
-we call this operator the \textbf{Bellman optimality operator}, it acts on a ``value function'' $V$.
+we call this operator $\mathcal B^\star$ the \textbf{Bellman optimality operator}, it acts on a ``value function'' $V$. The previous Bellman operator $\mathcal{B}$ was expressed in vector form, this one is expressed in the map notation. $V$ is a function that assigns a scalar (expected cumulative reward) to each state, $\mathcal B^\star V$ is a new function that still assigns a scalar to each state. We denote $[\mathcal B^\star V](s)$ the value that $\mathcal B^\star V$ assigns to $s$.
 \begin{boxobservation}{}{}
-   Note that for a fixed policy, there is a unique value function corresponding to it, rather than multiple ones. As we stated, the Bellman optimality operator acts on a ``value function'', meaning it maps a function that assigns a real number to each state (which can also be viewed as a vector in $\mathbb{R}^m$) to another function of the same type. Specifically, the Bellman optimality operator takes a value function $V$ and produces a new value function $\mathcal{B}V$. Hence, it can be seen as a mapping from $\mathbb{R}^m$ to $\mathbb{R}^m$, though in our context it is more accurate to think of it as an operator acting on the space of ``possible'' value functions.
+   Note that for a fixed policy, there is a unique value function corresponding to it, rather than multiple ones. As we stated, the Bellman optimality operator acts on a ``value function'', meaning it maps a function that assigns a real number to each state (which can also be viewed as a vector in $\mathbb{R}^m$) to another function of the same type. Specifically, the Bellman optimality operator takes a value function $V$ and produces a new value function $\mathcal{B}^\star V$. Hence, it can be seen as a mapping from $\mathbb{R}^m$ to $\mathbb{R}^m$, though in our context it is more accurate to think of it as an operator acting on the space of ``possible'' value functions.
 \end{boxobservation}
 \noindent We recall that the infinity norm of a value function is $\|V\|_{\infty}=\max_s|V(s)|$.
 \begin{boxtheorem}{Bellman Optimality Operator is a Contraction}{}
-    Given two value functions $V_k,V_j$ (that can be seen as vector in $\R^m$), then:\begin{equation}
-        \|\mathcal BV_k-\mathcal BV_j\|_\infty\le\gamma\|V_k-V_j\|_\infty
+    Given two value functions $V_k,V_j$ we have that $\mathcal B^\star$ is a contraction mapping:\begin{equation}
+        \|\mathcal B^\star V_k-\mathcal B^\star V_j\|_\infty\le\gamma\|V_k-V_j\|_\infty
     \end{equation}
 \end{boxtheorem}
-\noindent\textit{Proof}:\begin{align}
-&\|\mathcal{B}V_k - \mathcal{B}V_j\|_\infty\\ =& \left\| \max_{a} \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s')\right) - \max_{a'} \left(r(s,a') + \gamma \sum_{s'\in S} p(s' \mid s, a')V_j(s')\right) \right\|_\infty \\[10pt]
-\le& \max_{a} \left\| \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s') - r(s,a) - \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s')\right) \right\|_\infty \\[10pt]
-=& \max_{a} \left\| \gamma \sum_{s'\in S} p(s' \mid s, a)(V_k(s') - V_j(s')) \right\|_\infty \\[10pt]
-\le& \max_{a} \left\| \gamma \sum_{s'\in S} p(s' \mid s, a)\|V_k - V_j\| \right\|_\infty \\[10pt]
-=& \max_{a} \left\| \gamma \|V_k - V_j\| \sum_{s'\in S} p(s' \mid s, a) \right\|_\infty \\[10pt]
-=& \gamma \|V_k - V_j\|_\infty
-\end{align}\hfill$\blacksquare$
+\noindent\textit{Proof}: Fix a state $s\in S$. Using the property $\vert\max_a f(a)-\max_a g(a)\vert\le\max_a\vert f(a)-g(a)\vert$ we have:\begin{align}
+&|[\mathcal{B}^\star V_k](s) - [\mathcal{B}^\star V_j](s)|\\ =& \left| \max_{a} \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s')\right) - \max_{a} \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s')\right) \right| \\[10pt]
+\le& \max_{a} \left| r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s') - r(s,a) - \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s') \right| \\[10pt]
+=& \gamma\max_{a} \left| \sum_{s'\in S} p(s' \mid s, a)\big(V_k(s') - V_j(s')\big) \right| \\[10pt]
+\le& \gamma\max_{a} \sum_{s'\in S} p(s' \mid s, a)\,|V_k(s') - V_j(s')| \\[10pt]
+\le& \gamma\max_{a} \|V_k - V_j\|_\infty\sum_{s'\in S} p(s' \mid s, a) \\[10pt]
+=& \gamma \|V_k - V_j\|_\infty.
+\end{align}
+Since this holds for every $s\in S$, taking the maximum over $s$ on the left-hand side gives $\|\mathcal B^\star V_k-\mathcal B^\star V_j\|_\infty\le\gamma\|V_k-V_j\|_\infty$.\hfill$\blacksquare$\bigskip 
 
-\noindent The optimality operator is a $\gamma$-contraction, it makes value functions closer by a factor of at least $\gamma$. Now we define the Bellman operator for the $Q$ function. We recall that $Q$ assigns a value to each pair state-action. The operator is defined as follows:\begin{equation}
-    [\mathcal B Q](s,a)=r(s,a)+\gamma\VA_{s'\sim p(\cdot \mid s,a)}\left(\max_{a'}[Q(s',a')]\right).
+
+\noindent Let's recap the properties of the defined operators:
+\begin{itemize}
+    \item  Both the Bellman operator $\mathcal B$ defined in Equation \eqref{bellman_operator} and the 
+    Bellman optimality operator $\mathcal B^\star$ defined in Equation \eqref{bellman_opt_operator} are contraction mappings, they make value functions closer by a factor of at least $\gamma$.
+    \item Both are applied to value functions.
+    \item $\mathcal B$ contains a given policy $\pi$ in its definition, $\mathcal{B}^\star$ does not.
+    \item Applying iteratively $\mathcal B$ brings any value function $V$ to a fixed point, that is exactly the value function of the policy $\pi$.
+    \item Also applying iteratively $\mathcal B^\star$ brings any value function $V$ to a fixed point, we have to find what is that fixed point value function.
+\end{itemize}
+\begin{boxtheorem}{Fixed Point of $\mathcal B^\star$}{}
+    The fixed point of the Bellman optimality operator $\mathcal B^\star$ is the value function of the optimal policy $V^*$.
+\end{boxtheorem}
+\noindent\textit{Proof}: By Equation \eqref{BellmanEquation}, $V^*$ satisfies $\mathcal B^\star V^*=V^*$, hence it is a fixed point of $\mathcal B^\star$. Since $\mathcal B^\star$ is a contraction mapping on the complete space $\R^m$, by the Banach theorem this fixed point is unique (this is also the content of the uniqueness theorem above).\hfill$\blacksquare$\bigskip
+
+\noindent This theorem provides an iterative way to find the optimal policy, since it provides the value function of the optimal policy, in fact notice how in the definition in Equation \eqref{bellman_opt_operator}, there are no pre-defined policies.\bigskip 
+
+
+From a practical point of view it is better to find the optimal action-value function $Q^*$ instead of $V^*$, we can define equivalently an operator that has $Q^*$ as fixed point. Let's define the Bellman optimality operator for the $Q$ function. The operator $\mathcal B^\star$ is defined as follows:\begin{equation}
+    [\mathcal B^\star Q](s,a)=r(s,a)+\gamma\VA_{s'\sim p(\cdot \mid s,a)}\left[\max_{a'}Q(s',a')\right].
 \end{equation}
-Since $Q:S\times A \rightarrow \R$, then also $\mathcal B Q:S\times A \rightarrow \R$.
+Since $Q:S\times A \rightarrow \R$, then also $\mathcal B^\star Q:S\times A \rightarrow \R$. Notice that as an abuse of notation we used the same symbol $\mathcal B^\star$ for both the value function and the state-action value function.
 \begin{boxproposition}{}{}
-    The $Q$-function associated to the optimal policy, denoted $Q^*$, is a fixed point of the Bellman operator $\mathcal B$, that is a contraction mapping.
+    The $Q$-function associated to the optimal policy, denoted $Q^*$, is a fixed point of the Bellman optimality operator $\mathcal B^\star$, that is a contraction mapping (with respect to the $L_\infty$ norm $\|Q\|_\infty=\max_{s,a}|Q(s,a)|$).
 \end{boxproposition}
 This is a crucial result, we can obtain the $Q$-function of the optimal policy just by applying the operator iteratively.
 \begin{algorithm}[H]
@@ -485,116 +568,216 @@ This is a crucial result, we can obtain the $Q$-function of the optimal policy j
 \end{equation*} 
 \State let $t=0$ 
 \Do
-\State $Q_{t+1}=\mathcal BQ_t$
+\State $Q_{t+1}=\mathcal B^\star Q_t$
 \State $t\leftarrow t+1$
 \doWhile{convergence is not met}
 \end{algorithmic}
 \end{algorithm}
-\noindent The correctness is guaranteed by the fact that the operator is a contraction mapping:\begin{equation}
-    \|Q_{t+1}-Q^*\|_\infty=\|\mathcal BQ_{t}-Q^*\|_\infty\le  
+\noindent The correctness is guaranteed by the fact that the operator is a contraction mapping and $\mathcal B^\star Q^*=Q^*$:\begin{equation}
+    \|Q_{t+1}-Q^*\|_\infty=\|\mathcal B^\star Q_{t}-\mathcal B^\star Q^*\|_\infty\le  
     \gamma\|Q_t-Q^*\|_\infty\le  \gamma^{t+1}\|Q_0-Q^*\|_\infty
 \end{equation}
-Now that we know how to find the $Q$-function of the optimal policy, we have to define the optimal policy, this is easy. Assume that we have executed Algorithm \ref{alg:value_iteration} for $i$ iterations, if $i$ is sufficiently large we have \begin{equation}
-    Q_i(s,a)\simeq Q^*(s,a),\quad \begin{matrix}
+Now that we know how to find the $Q$-function of the optimal policy, we have to define the optimal policy, this is easy: assume that we have executed Algorithm \ref{alg:value_iteration} for $T$ iterations, if $T$ is sufficiently large we have \begin{equation}
+    Q_T(s,a)\simeq Q^*(s,a),\quad \begin{matrix}
         \forall s\in S\\\forall a\in A
     \end{matrix}
 \end{equation}
-at this point we define the policy (relative to $i$ iterations) as\begin{equation}
-    \pi_i(s)=\operatorname*{arg\,max}_{a\in A}Q_i(s,a).
+at this point we define the \textbf{policy produced by the value iteration algorithm}:\begin{equation}
+    \boxed{\pi_T(s)=\operatorname*{arg\,max}_{a\in A}Q_T(s,a)\simeq \pi^*(s)}.
 \end{equation}
-the quality of this policy is described by the following result.
-\begin{boxproposition}{Value Iteration}{}
-Let $Q_i$ be the $Q$-function at the $i$-th iteration of Algorithm \ref{alg:value_iteration}, and let $\pi_i$ be its associated policy. The value function $V^{\pi_i}$ for policy $\pi_i$ is related to the optimal value function $V^*$ as follows:
-\begin{equation}
-    V^{\pi_i}(s)\ge V^*(s)-\frac{2\gamma^i}{1-\gamma}\|Q_0-Q^*\|_\infty,\quad \forall s\in S
-\end{equation}
-hence 
-\begin{equation}
-    \lim_{i\rightarrow\infty}V^{\pi_i}=V^*\implies  \lim_{i\rightarrow\infty}\pi_i=\pi^*.
-\end{equation}
-\end{boxproposition}
-\noindent\textit{Proof}: The following reasoning holds for each $s\in S$, we consider:\begin{equation}
-    V^{\pi_i}(s) - V^*(s)
-\end{equation}
-the value function can be rewritten in terms of the $Q$-function:
-\begin{align}
-    V^{\pi_i}(s) - V^*(s)&=Q^{\pi_i}(s,\pi_i(s))-Q^*(s,\pi^*(s))\\[1.5ex]
-    &=Q^{\pi_i}(s,\pi_i(s))
-    \underbrace{\blueText{-Q^*(s,\pi_i(s))+Q^*(s,\pi_i(s))}}_{\text{add and subtract}}
-    -Q^*(s,\pi^*(s))
-\end{align}
-now we take the first two terms $Q^{\pi_i}(s,\pi_i(s))-Q^*(s,\pi_i(s))$ and we expand them with the Bellman equation:\begin{align}
-    &\underbrace{Q^{\pi_i}(s,\pi_i(s))
-    -Q^*(s,\pi_i(s))}_{\text{expand}}+Q^*(s,\pi_i(s))
-    -Q^*(s,\pi^*(s))\\
-    =&\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]+Q^*(s,\pi_i(s))
-    -Q^*(s,\pi^*(s))\\ 
-\end{align}
-now we add $\blueText{-Q_i(s,\pi_i(s))+Q_i(s,\pi^*(s))}$:\begin{align}
-    &\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]+Q^*(s,\pi_i(s))
-    -Q^*(s,\pi^*(s))\\ 
-    \ge&\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]+Q^*(s,\pi_i(s))\blueText{-Q_i(s,\pi_i(s))+Q_i(s,\pi^*(s))}
-    -Q^*(s,\pi^*(s))
-    \end{align}
-we switched to the inequality $\ge$ since $\blueText{-Q_i(s,\pi_i(s))+Q_i(s,\pi^*(s))}$ is not positive:
-$$Q_i(s,\pi_i(s))\ge Q_i(s,\pi^*(s))$$
-now we use the $L_\infty$ norm:\begin{align}
-    &\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]+\underbrace{Q^*(s,\pi_i(s))-Q_i(s,\pi_i(s))}_{\ge \|Q_0-Q^*\|_\infty}+\underbrace{Q_i(s,\pi^*(s))
-    -Q^*(s,\pi^*(s))}_{\ge \|Q_0-Q^*\|_\infty}\\[1.5ex]
-    \ge&\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]-2\|Q_i-Q^*\|_\infty\end{align}
-    by exploiting $\|Q_i-Q^*\|_\infty\le\gamma^i\|Q_0-Q^*\|_\infty$:
-    \begin{align}
-        &\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]-2\|Q_i-Q^*\|_\infty\\[1.5ex]
-    \ge&\gamma\VA_{s'\sim p(\cdot\mid s,\pi_i(s))}\left[
-        V^{\pi_i}(s')-V^*(s')
-    \right]-2\gamma^i\|Q_0-Q^*\|_\infty
-    \end{align}
-    \todo{finire dimostrazione}\hfill$\blacksquare$\bigskip 
+\subsection{GridWorld Example}
+\noindent
+\begin{minipage}[c]{0.65\textwidth}
+    Let's see an example of value iteration. We consider a $3\times 3$ grid (9 states), where the agent can move up, down, left, or right: $A=\{\uparrow,\downarrow, \leftarrow, \rightarrow \}$. The goal is to reach the bottom-right cell $s_9=(3,3)$ starting from the top-left cell $s_1=(1,1)$.
 
-We can characterize the quality of a policy obtained at the $i$-th iteration, if we want an $\epsilon$-error we have to solve:\begin{equation}
+    \medskip
+    All the transitions that bring the agent into $s_9$ have a reward of $1$:
+    \begin{align}
+        r(s_8,\rightarrow) &= 1 \\
+        r(s_6,\downarrow) &= 1
+    \end{align}
+    while all the others have a reward of zero. Furthermore, in $s_9$ the episode terminates:
+    \begin{equation}
+        f(s_9,a) = s_9, \quad \forall a \in A.
+    \end{equation}
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.24\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/gridworld_1.eps}
+\end{minipage}\bigskip
+
+
+We denote $f$ the transition function (that is deterministic). Let's initialize $Q_0(s,a)=0$ for all the pairs $(s,a)$, and we iteratively apply Algorithm \ref{alg:value_iteration}. The update rule is:\begin{equation}
+    Q_{t}(s,a)=r(s,a)+0.9\max_{a'\in A}Q_{t-1}(s',a)
+\end{equation}
+there is no expected value since the transitions are deterministic.
+\begin{itemize}
+    \item $t=1$: Since $r(s,a)$ is non zero only for the states $s_8$, $s_6$ we have\begin{align}
+        Q_1(s_6,\downarrow)&=\underbrace{r(s_6,\downarrow)}_1+0.9\max_{a'\in A }\underbrace{Q_0(s_9,a')}_{0}=1\\
+        Q_1(s_8,\rightarrow)&=\underbrace{r(s_8,\rightarrow)}_1+0.9\max_{a'\in A }\underbrace{Q_0(s_9,a')}_{0}=1
+    \end{align}
+    all the others remain zero.
+    \item $t=2$: Now also the transitions that brings the agent to $s_6$ or $s_8$ will be updated, while $Q_2(s_6,\downarrow)$ and $Q_1(s_8,\rightarrow)$ are unchanged since $Q_1(s_9,a)$ will remain 0 for all $a$.\begin{align}
+        Q_2(s_3,\downarrow)&=0+0.9\max_{a'\in A}Q_1(s_6,a')=0+0.9Q_1(s_6,\downarrow)=0.9\\
+        Q_2(s_5,\rightarrow)&=0+0.9\max_{a'\in A}Q_1(s_6,a')=0+0.9Q_1(s_6,\downarrow)=0.9\\
+        Q_2(s_5,\downarrow)&=0+0.9\max_{a'\in A}Q_1(s_8,a')=0+0.9Q_1(s_8,\rightarrow)=0.9\\
+        Q_2(s_7,\rightarrow)&=0+0.9\max_{a'\in A}Q_1(s_8,a')=0+0.9Q_1(s_8,\rightarrow)=0.9
+    \end{align}
+    in $s_6$ if we go right we stay in $s_6$ without any reward, as for in $s_8$ by going downward:\begin{align}
+        Q_2(s_6,\rightarrow)&=0+0.9\max_{a'\in A}Q_1(s_6,a')=0.9\\
+        Q_2(s_8,\downarrow)&=0+0.9\max_{a'\in A}Q_1(s_8,a')=0.9\\ 
+    \end{align}
+    \item $t=3$: The value propagates to states at distance 3 from the goal ($s_2$ and $s_4$), whose transitions lead into $s_3, s_5,$ or $s_7$:
+    \begin{align}
+        Q_3(s_2,\rightarrow) &= 0 + 0.9\max_{a'\in A}Q_2(s_3,a') = 0.9\,Q_2(s_3,\downarrow) = 0.81 \\
+        Q_3(s_2,\downarrow) &= 0 + 0.9\max_{a'\in A}Q_2(s_5,a') = 0.9\,Q_2(s_5,\rightarrow) = 0.81 \\
+        Q_3(s_4,\rightarrow) &= 0 + 0.9\max_{a'\in A}Q_2(s_5,a') = 0.9\,Q_2(s_5,\downarrow) = 0.81 \\
+        Q_3(s_4,\downarrow) &= 0 + 0.9\max_{a'\in A}Q_2(s_7,a') = 0.9\,Q_2(s_7,\rightarrow) = 0.81
+    \end{align}
+    At the same step, sub-optimal actions that either hit the walls in $s_3, s_7$ or move backward from $s_6, s_8$ into $s_3, s_5, s_7$ are updated as well:
+    \begin{align}
+        Q_3(s_3,\uparrow) &= Q_3(s_3,\rightarrow) = 0.9\max_{a'\in A}Q_2(s_3,a') = 0.81 \\
+        Q_3(s_7,\leftarrow) &= Q_3(s_7,\downarrow) = 0.9\max_{a'\in A}Q_2(s_7,a') = 0.81 \\
+        Q_3(s_6,\uparrow) &= Q_3(s_6,\leftarrow) = Q_3(s_8,\uparrow) = Q_3(s_8,\leftarrow) = 0.81
+    \end{align}
+    \item $t=4$: Finally, the reward information reaches the farthest state $s_1$ (at distance 4 from $s_9$):
+    \begin{align}
+        Q_4(s_1,\rightarrow) &= 0 + 0.9\max_{a'\in A}Q_3(s_2,a') = 0.9\,Q_3(s_2,\rightarrow) = 0.729 \\
+        Q_4(s_1,\downarrow) &= 0 + 0.9\max_{a'\in A}Q_3(s_4,a') = 0.9\,Q_3(s_4,\downarrow) = 0.729
+    \end{align}
+    Moreover, sub-optimal transitions leading into $s_2$ or $s_4$ (wall hits in $s_2, s_4$ and backward moves from $s_3, s_5, s_7$) take value $0.729$:
+    \begin{align}
+        Q_4(s_2,\uparrow) &= Q_4(s_4,\leftarrow) = 0.9\max_{a'\in A}Q_3(s_2,a') = 0.729 \\
+        Q_4(s_3,\leftarrow) &= Q_4(s_5,\uparrow) = Q_4(s_5,\leftarrow) = Q_4(s_7,\uparrow) = 0.729
+    \end{align}
+\end{itemize}
+We show the final table of the $Q$-function (by considering only the optimal actions):
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.2\textwidth]{images/gridworld_2.eps}
+\end{figure}
+\subsection{Convergence of Value Iteration}
+We want to describe more precisely how close the output $\pi_T$ of the value iteration Algorithm \ref{alg:value_iteration} is to the real optimal policy; this question is answered by Proposition \ref{def:val_it_conv}.
+\begin{boxproposition}{Value Iteration Convergence}{val_it_conv}
+    Let $Q_i(s,a)$ be the action-value function at the $i$-th iteration of Algorithm \ref{alg:value_iteration}. Let\begin{itemize}
+        \item $\pi_i(s)=\arg\max_a Q_i(s,a)$,
+        \item $V^{\pi_i}(s)$ the value function of $\pi_i$, that is $V^{\pi_i}(s)=Q^{\pi_i}(s,\pi_i(s))$.
+    \end{itemize}
+    Then, for each state $s$:\begin{equation}
+        V^{\pi_i}(s)\ge V^*(s)-\frac{2\gamma^i}{1-\gamma}\|Q_0-Q^*\|_\infty.
+    \end{equation}
+\end{boxproposition}
+\noindent\textit{Proof}: Let $s\in S$ be any state, consider the difference:\begin{align}
+     V^{\pi_i}(s)- V^*(s)=Q^{\pi_i}(s,\pi_i(s))-Q^*(s,\pi^*(s))
+\end{align}
+we \textit{add and subtract} $\sapText{Q^*(s,\pi_i(s))}$
+\begin{align}
+     V^{\pi_i}(s)- V^*(s)=Q^{\pi_i}(s,\pi_i(s))\sapText{-Q^*(s,\pi_i(s))+Q^*(s,\pi_i(s))}-Q^*(s,\pi^*(s))
+\end{align}
+now we expand the definition of $Q$-function for the first two terms 
+$Q^{\pi_i}(s,\pi_i(s))-Q^*(s,\pi_i(s))$:
+\begin{align}
+    =&\blueText{Q^{\pi_i}(s,\pi_i(s))} - \greenText{Q^*(s,\pi_i(s))} + {Q^*(s,\pi_i(s)) - Q^*(s,\pi^*(s))} \\[2ex]
+    =&\blueText{
+        r(s,\pi_i(s)) + \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^{\pi_i}(s')\right]
+       }
+       \\&- \greenText{
+        \left( r(s,\pi_i(s)) + \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^*(s')\right] \right)
+       }
+\\
+    &+ {Q^*(s,\pi_i(s)) - Q^*(s,\pi^*(s))}\\[2ex]
+    =&{
+        \sapText{\cancel{r(s,\pi_i(s))}} + \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^{\pi_i}(s')\right]
+       }
+       \\& {
+        \sapText{-\cancel{r(s,\pi_i(s))}} - \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^*(s')\right] 
+       }
+\\
+    &+ {Q^*(s,\pi_i(s)) - Q^*(s,\pi^*(s))}\\[2ex]
+    =&\gamma{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^{\pi_i}(s')\right]
+       -
+         \gamma{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^*(s')\right]
+    + {Q^*(s,\pi_i(s)) - Q^*(s,\pi^*(s))}
+\end{align}
+the expected value is computed on the same distribution so we can group it:\begin{align}
+       =& \gamma\blueText{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^{\pi_i}(s')\right]
+       -
+         \gamma\blueText{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^*(s')\right]
+    + {Q^*(s,\pi_i(s)) - Q^*(s,\pi^*(s))}
+\\\label{val_conv_step_proof_1}
+     =&\gamma\blueText{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^{\pi_i}(s')-V^*(s')\right]+Q^*(s,\pi_i(s))-Q^*(s,\pi^*(s))
+\end{align}
+\noindent Since $\pi_i(s) = \arg\max_a Q_i(s,a)$, we have $Q_i(s, \pi_i(s)) \ge Q_i(s, \pi^*(s))$, and thus if we add to Equation \eqref{val_conv_step_proof_1} the non-positive quantity $\sapText{-Q_i(s, \pi_i(s))+Q_i(s, \pi^*(s))}$ we obtain a lower bound:
+\begin{align}
+    &\gamma{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^{\pi_i}(s')-V^*(s')\right]+Q^*(s,\pi_i(s))-Q^*(s,\pi^*(s))\\
+    \ge&\gamma{\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}}\left[V^{\pi_i}(s')-V^*(s')\right]+Q^*(s,\pi_i(s))\sapText{-Q_i(s, \pi_i(s))+Q_i(s, \pi^*(s))}-Q^*(s,\pi^*(s))
+\end{align}
+by definition of $L^\infty$-norm, $|Q_i(s,a)-Q^*(s,a)|\le\|Q_i-Q^*\|_\infty$ for any $(s,a)$, hence:\begin{align}
+    &Q^*(s,\pi_i(s))-Q_i(s, \pi_i(s))\ge-\|Q_i-Q^*\|_\infty\\
+    &Q_i(s,\pi^*(s))-Q^*(s, \pi^*(s))\ge-\|Q_i-Q^*\|_\infty
+\end{align}
+thus
+\begin{align}
+    &\gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^{\pi_i}(s') - V^*(s')\right] 
+    + \underbrace{Q^*(s,\pi_i(s)) - Q_i(s,\pi_i(s))}_{\ge -\|Q_i - Q^*\|_\infty} 
+    + \underbrace{Q_i(s,\pi^*(s)) - Q^*(s,\pi^*(s))}_{\ge -\|Q_i - Q^*\|_\infty} \\[1.5ex]
+    &\ge \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^{\pi_i}(s') - V^*(s')\right] - 2\|Q_i - Q^*\|_\infty
+\end{align}
+so we obtained the recursive inequality:\begin{equation}
+     V^{\pi_i}(s)- V^*(s)\ge  \gamma\VA_{s'\sim p(\cdot \mid s,\pi_i(s))}\left[V^{\pi_i}(s') - V^*(s')\right] - 2\|Q_i - Q^*\|_\infty
+\end{equation}
+Since this inequality holds for any $s \in S$, we can unroll it recursively over time (or, equivalently, let $\Delta=\min_{s}\left(V^{\pi_i}(s)-V^*(s)\right)\le 0$, so that the expectation on the right is at least $\Delta$ and $\Delta\ge\gamma\Delta-2\|Q_i-Q^*\|_\infty$), which yields:
+\begin{align}
+    V^{\pi_i}(s) - V^*(s) &\ge -2\|Q_i - Q^*\|_\infty - 2\gamma\|Q_i - Q^*\|_\infty - 2\gamma^2\|Q_i - Q^*\|_\infty - \dots \\
+    &= -2\|Q_i - Q^*\|_\infty \sum_{k=0}^{\infty} \gamma^k \\
+    &= -\frac{2}{1-\gamma} \|Q_i - Q^*\|_\infty
+\end{align}
+Using the contraction property $\|Q_i - Q^*\|_\infty \le \gamma^i \|Q_0 - Q^*\|_\infty$, we obtain:
+\begin{equation}
+    V^{\pi_i}(s) - V^*(s) \ge -\frac{2\gamma^i}{1-\gamma} \|Q_0 - Q^*\|_\infty \implies V^{\pi_i}(s) \ge V^*(s) - \frac{2\gamma^i}{1-\gamma} \|Q_0 - Q^*\|_\infty.
+\end{equation}
+\hfill$\blacksquare$\bigskip
+
+\noindent As a consequence, if the number of iterations goes to infinity we have $\liminf_{i\rightarrow\infty}V^{\pi_i}(s)\ge V^*(s)$, since the term subtracted on the right goes to zero. By definition, $V^*(s)$ is the optimal policy value function ($\forall \pi, V^\pi(s)\le V^*(s)$) hence:\begin{equation}
+   \lim_{i\rightarrow\infty} V^{\pi_i}(s)=V^*(s).
+\end{equation}
+We can characterize the quality of a policy obtained at the $i$-th iteration: if we want an $\epsilon$-error we have to solve:\begin{equation}
     \frac{2\gamma^i}{1-\gamma}\|Q_0-Q^*\|_\infty\le\epsilon
 \end{equation}
-for $i$, to get the number of iterations that we need. Without entering in the details of the proof, the correct number of iterations should be\begin{equation}
+for $i$, to get the number of iterations that we need. Without entering into the details of the proof, assuming $r(s,a)\in[0,1]$ and $Q_0=0$ (so that $\|Q_0-Q^*\|_\infty\le\frac{1}{1-\gamma}$), it is sufficient to take\begin{equation}
     i\ge\frac{1}{1-\gamma}\log\left(\frac{2}{\epsilon(1-\gamma)^2}\right).
 \end{equation}
 \section{Policy Iteration}
-In the previous section we have described an algorithm that iterates over the value functions (or the $Q$-functions) and provides in the end a $Q$-function that is approximately the optimal $Q$-function, from this we can define an approximation of the optimal policy $\pi^*$. In this section we describe an algorithm that generates a policy at each iteration: $\{\pi_0,\pi_1,\dots,\pi_T\}$. The logic of the algorithm is simple: \begin{itemize}
+In the previous section we have described an algorithm that iterates over the state-action value functions and provides at the end a $Q$-function that is approximately the optimal $Q$-function; from this we can define an approximation of the optimal policy $\pi^*$.
+In this section we describe an algorithm that \textbf{outputs directly a policy} at each iteration: $$\{\pi_0,\pi_1,\dots,\pi_T\}.$$
+The main idea behind the algorithm is simple and is divided into two steps, \textit{policy evaluation} and \textit{policy improvement}: \begin{enumerate}
     \item We start with an initial guess $\pi_0$.
-    \item We start iterating, at each iteration we evaluate the $Q$-function for our guess.
-    \item We use the $Q$-function to improve the guess for the next iteration.
-\end{itemize}
+    \item We iterate for $t=0,1,2,\dots$\begin{enumerate}
+        \item \textbf{(Policy Evaluation)}: Given $\pi_t$, we compute its state-action value function $Q^{\pi_t}(s,a)$ for all the pairs $(s,a)$.
+        \item \textbf{(Policy Improvement)}: We improve the policy by using $Q^{\pi_t}(s,a)$ to generate $\pi_{t+1}$.
+    \end{enumerate}
+\end{enumerate}
 \begin{algorithm}[H]
 \caption{Policy Iteration}\label{alg:policy_iteration}
 \begin{algorithmic}[1]
-\State initialize $\pi_0$ with a random guess
+\State initialize $\pi_0$ with a random guess and $t=0$
 \Do
-\State compute $Q^{\pi_t}$ for each pair $(s,a)$
-\State perform the \textit{policy improvement}:\begin{equation}
+\State \textbf{(Policy Evaluation)}: compute $Q^{\pi_t}(s,a)$ for each pair $(s,a)$
+\State \textbf{(Policy Improvement)}:\begin{equation}
     \pi_{t+1}(s)=\operatorname*{arg\,max}_{a\in A}Q^{\pi_t}(s,a),\quad \forall s\in S 
 \end{equation}
+\State $t = t+1$
 \doWhile{convergence is not met}
 \end{algorithmic}
 \end{algorithm}
-\begin{boxproposition}{Monotonic Improvement}{}
+\begin{boxproposition}{Monotonic Improvement}{mon_improvement}
     For two consecutive steps in Algorithm \ref{alg:policy_iteration}, the performance progress is monotonic:
-    \begin{align}
-    &Q^{\pi_{t+1}}\ge Q^{\pi_t} \quad \forall s,a \\ 
-    &\|V^{\pi_t}-V^*\|_\infty\le\gamma^t\|V^{\pi_0}-V^*\|_\infty.
-\end{align}
+    \begin{equation}
+    Q^{\pi_{t+1}}(s,a)\ge Q^{\pi_t}(s,a) \quad \forall s,a.  
+\end{equation}
 \end{boxproposition}
-\noindent\textit{Proof}: We want to prove that $Q^{\pi_{t+1}}\ge Q^{\pi_t}$ (the policy get better, its state-action value increase). The following reasoning holds for each pair $(s,a)$. Consider:\begin{equation}
+\noindent\textit{Proof}: We want to prove that $Q^{\pi_{t+1}}\ge Q^{\pi_t}$ (the policy gets better, its state-action value increases). The following reasoning holds for each pair $(s,a)$. Consider:\begin{equation}
     Q^{\pi_{t+1}}(s,a)- Q^{\pi_t}(s,a)
 \end{equation}
 expand the definitions and simplify $r(s,a)$:
@@ -613,7 +796,12 @@ we add and subtract $Q^{\pi_t}(s',\pi_{t+1}(s'))$:\begin{align}
     =&\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[
         Q^{\pi_{t+1}}(s',\pi_{t+1}(s'))\blueText{-Q^{\pi_t}(s',\pi_{t+1}(s'))+Q^{\pi_t}(s',\pi_{t+1}(s'))}-
         Q^{\pi_{t}}(s',\pi_{t}(s'))
-    \right]\\[1.5ex]
+    \right]
+\end{align}
+by definition $\pi_{t+1}$ is greedy with respect to $Q^{\pi_t}$, hence 
+$Q^{\pi_t}(s',\pi_{t+1}(s'))\ge
+        Q^{\pi_{t}}(s',\hat\pi(s'))$ for any other policy $\hat\pi$ (in particular for $\hat\pi=\pi_t$):
+\begin{align}
     =&\gamma\VA_{s'\sim p(\cdot\mid s,a)}[
         Q^{\pi_{t+1}}(s',\pi_{t+1}(s'))-Q^{\pi_t}(s',\pi_{t+1}(s'))\underbrace{\sapText{+Q^{\pi_t}(s',\pi_{t+1}(s'))-
         Q^{\pi_{t}}(s',\pi_{t}(s'))}}_{\ge 0}
@@ -628,36 +816,135 @@ We have obtained the following inequality:\begin{equation}
         Q^{\pi_{t+1}}(s',\pi_{t+1}(s'))-Q^{\pi_t}(s',\pi_{t+1}(s'))
     ]
 \end{equation}
-The term within the expected value has the exact same structure as the left-handed difference, but evaluated at the next time step (state $s'$, action $\pi_{t+1}(s')$). By repeatedly applying the same reasoning (expansion and policy improvement) to the subsequent terms, we will accumulate increasing powers of the discount factor $\gamma$:\begin{equation}
-    \ge \gamma^2 \mathbb{E}[\dots] \ge \gamma^3 \mathbb{E}[\dots] \dots \ge \lim_{k \to \infty} \gamma^k \mathbb{E}[\dots]
+The term within the expected value has the exact same structure as the left-hand side difference, but evaluated at the next time step (state $s'$, action $\pi_{t+1}(s')$). By repeatedly applying the same reasoning (expansion and policy improvement) to the subsequent terms, we will accumulate increasing powers of the discount factor $\gamma$:
+\begin{align}
+    & \blueText{\gamma}\VA_{s'\sim p(\cdot\mid s,a)}[
+        Q^{\pi_{t+1}}(s',\pi_{t+1}(s'))-Q^{\pi_t}(s',\pi_{t+1}(s'))
+    ]\\ \ge &
+    \blueText{\gamma}\VA_{s'\sim p(\cdot\mid s,a)}\left[
+        \blueText{\gamma}\VA_{s''\sim p(\cdot\mid s',\pi_{t+1}(s'))}\left[
+          Q^{\pi_{t+1}}(s'',\pi_{t+1}(s''))-Q^{\pi_{t}}(s'',\pi_{t+1}(s''))
+    \right]
+    \right]
+    \\ \ge &
+    \blueText{\gamma}\VA_{s'\sim p(\cdot\mid s,a)}\left[
+        \blueText{\gamma}\VA_{s''\sim p(\cdot\mid s',\pi_{t+1}(s'))}\left[
+        \blueText{\gamma}\VA_{s'''\sim p(\cdot\mid s'',\pi_{t+1}(s''))}\left[
+          Q^{\pi_{t+1}}(s''',\pi_{t+1}(s'''))-Q^{\pi_{t}}(s''',\pi_{t+1}(s'''))
+    \right]
+    \right]
+    \right]
+\end{align}
+independently from what we have inside the expected value, the $\gamma$ factors multiply with each other
+\begin{equation}
+    \ge \gamma^2 \VA[\dots] \ge \gamma^3 \VA[\dots] \dots \ge \gamma^k \VA[\dots]\ge-\gamma^k\|Q^{\pi_{t+1}}-Q^{\pi_t}\|_\infty
 \end{equation}
-Since the discount factor is strictly less than 1 and the rewards (and therefore the $Q$-values) are assumed to be bounded, the limit of $\gamma^k$ for $k \to \infty$ converges to $0$, hence:\begin{equation}
+for any $k\ge1$. Since the discount factor is strictly less than 1 and the rewards (and therefore the $Q$-values) are assumed to be bounded, the term $\gamma^k\|Q^{\pi_{t+1}}-Q^{\pi_t}\|_\infty$ converges to $0$ for $k \to \infty$, hence:\begin{equation}
     Q^{\pi_{t+1}}(s,a)- Q^{\pi_t}(s,a)\ge0\implies Q^{\pi_{t+1}}(s,a)\ge Q^{\pi_t}(s,a).
 \end{equation}
-\hfill$\blacksquare$\bigskip
+\hfill$\blacksquare$\medskip
 
-\noindent Usually we apply policy iteration until two consecutive policies are identical for any state.
-\subsection{Performance Difference}
-\todo{L05}
-\section{Finite-Horizon MDPs}
-We consider finite-horizon MDPs, by setting $H\ge 0$ as the horizon: every trajectory of the system will be at most long $H$, an MDP of that kind is a 6-tuple:\begin{equation}
-    (S,A,r,T,H,\mu_0)
+\noindent Usually, as termination condition, we stop iterating when two consecutive policies are identical for every state.
+\subsection{The Advantage Function}
+For a given policy $\pi$ we defined the value function $V^\pi(s)$ and the state-action value function $Q^\pi(s,a)$.
+When the policy $\pi(\cdot\mid s)$ is \textit{stochastic}:
+$$\pi(a\mid s)\in[0,1],\qquad \sum_a\pi(a\mid s)=1$$
+it may be useful to introduce the \textbf{advantage function}:\begin{equation}
+    A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
 \end{equation}
-with $\mu_0$ being the initial state distribution ($s_0\sim \mu_0$). Theoretically we don't need to include a discount factor, we can compute the expected value by summing over all the next states up to a finite number, practically, a discount factor is considered also for these MDPs.
+We recall that for a stochastic policy:\begin{equation}
+    V^\pi(s)=\sum_{a'\in A}Q^\pi(s,a')\pi(a'\mid s)
+\end{equation}
+thus\begin{equation}
+    A^\pi(s,a)=Q^\pi(s,a)-\sum_{a'\in A}Q^\pi(s,a')\pi(a'\mid s).
+\end{equation}
+For a deterministic policy the advantage of the action chosen by the policy is always zero, $A^\pi(s,\pi(s))=0$; for a stochastic policy the advantage function measures how convenient it is to choose the action $a$ compared to the average behavior of the policy $\pi$ in the state $s$:\begin{itemize}
+    \item $A^\pi(s,a)>0$: Action $a$ leads to a better return than the average of the policy in that state (it must be incentivized).
+    \item $A^{\pi}(s,a) = 0$: Action $a$ is in line with the policy average.
+    \item $A^{\pi}(s,a) < 0$: Action $a$ is worse than what the policy does on average in state $s$ (it should be discouraged).
+\end{itemize}
+We can perform \textit{policy iteration} by using directly the advantage function instead of the state-action value function.
+\begin{algorithm}[H]
+\caption{Policy Iteration (Advantage)}\label{alg:policy_iteration_adv}
+\begin{algorithmic}[1]
+\State initialize $\pi_0$ with a random guess and $t=0$
+\Do
+\State \textbf{(Policy Evaluation)}: compute $Q^{\pi_t}(s,a)$ and $A^{\pi_t}(s,a)$ for each pair $(s,a)$
+\State \textbf{(Policy Improvement)}:\begin{equation}
+    \pi_{t+1}(s)=\operatorname*{arg\,max}_{a\in A}A^{\pi_t}(s,a),\quad \forall s\in S 
+\end{equation}
+\State $t = t+1$
+\doWhile{convergence is not met}
+\end{algorithmic}
+\end{algorithm}
+\noindent This formulation is equivalent (since $V^{\pi_t}(s)$ does not depend on $a$, the $\arg\max$ is the same) and converges to the optimal policy as the classic policy iteration does.
+\subsection{Performance Difference}
+In Proposition \ref{def:mon_improvement} we have shown that the policy state-action value never decreases over the iterations, but we have not shown yet that it converges to the optimal policy; in detail, we should prove that:\begin{equation}
+    \|V^{\pi_t}-V^*\|_\infty\le\gamma^t\|V^{\pi_0}-V^*\|_\infty
+\end{equation}
+this would imply that, with the number of iterations going to infinity $(t\rightarrow \infty)$, the policy converges to the optimal policy. The question is: what is the \textit{performance difference} between two consecutive steps of the policy iteration algorithm?\begin{equation}
+    V^{\pi_{t+1}}(s)-V^{\pi_t}(s) = \ ?
+\end{equation}
+The answer is given in Theorem \ref{def:p_d_lemma}. We recall that $d_{s_0}^{\pi_{t+1}}$ is the discounted state-action distribution introduced in Definition \ref{def:disc_state_act_dist}: it is the probability of being in $s$ and executing $a$ when starting the trajectory from $s_0$, discounted by $\gamma$ as the time steps go on.
+\begin{boxtheorem}{Performance Difference Lemma}{p_d_lemma}
+    Given two consecutive policies $\pi_t$, $\pi_{t+1}$ in Algorithm \ref{alg:policy_iteration}, the difference of their value functions in any arbitrary state $s_0$ is:\begin{equation}
+       V^{\pi_{t+1}}(s_0)-V^{\pi_t}(s_0)=\frac{1}{1-\gamma}\VA_{(s,a)\sim d_{s_0}^{\pi_{t+1}}}\left[
+            A^{\pi_t}(s,a)
+        \right].
+    \end{equation}
+    So it is the (weighted) expected value of the advantage function over the distribution of state-action pairs induced by $\pi_{t+1}$. The explicit expression given by unrolling the expected value is:\begin{equation}
+         V^{\pi_{t+1}}(s_0)-V^{\pi_t}(s_0)=\sum_{(s,a)} A^{\pi_t}(s,a)\left(\sum_{h=0}^\infty \gamma^h\Prob^{\pi_{t+1}}(s_h = s \mid s_0)\pi_{t+1}(a \mid s)\right).
+    \end{equation}
+\end{boxtheorem}
+\noindent\textit{Proof}: Consider $ V^{\pi_{t+1}}(s_0)-V^{\pi_t}(s_0)$, we add and subtract the same term:
+$$\VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \Big[ r(s_0, a_0) + \gamma \VA_{s' \sim p(\cdot \mid s_0,a_0)} V^{\pi_t}(s') \Big]$$
+we obtain:
+\begin{align}
+     & V^{\pi_{t+1}}(s_0) {- \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \Big[ r(s_0, a_0) + \gamma \VA_{s' \sim p(\cdot \mid s_0,a_0)} V^{\pi_t}(s') \Big] }\\
+     & {+ \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \Big[ r(s_0, a_0) + \gamma \VA_{s' \sim p(\cdot \mid s_0,a_0)} V^{\pi_t}(s') \Big]} - V^{\pi_t}(s_0).
+\end{align}
+Expanding $V^{\pi_{t+1}}(s_0)$ via the Bellman expectation equation (denoting the next state as $s_1$) and noting that $V^{\pi_t}(s_0)$ does not depend on $a_0$ (so it can be moved inside the expectation over $a_0$), we get:
+\begin{align}
+   \blueText{ V^{\pi_{t+1}}(s_0)} - \greenText{V^{\pi_t}(s_0)} &= \blueText{\VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \left[ r(s_0, a_0) + \gamma \VA_{s_1 \sim p(\cdot \mid s_0, a_0)} \left[ V^{\pi_{t+1}}(s_1) \right] \right]} \notag \\
+    &\quad - \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \left[ r(s_0, a_0) + \gamma \VA_{s_1 \sim p(\cdot \mid s_0, a_0)} \left[ V^{\pi_t}(s_1) \right] \right] \notag \\
+    &\quad + \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \left[ \underbrace{r(s_0, a_0) + \gamma \VA_{s_1 \sim p(\cdot \mid s_0, a_0)} \left[ V^{\pi_t}(s_1) \right]}_{Q^{\pi_t}(s_0, a_0)} -  \greenText{V^{\pi_t}(s_0)} \right] \notag \\
+    &= \gamma \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \VA_{s_1 \sim p(\cdot \mid s_0, a_0)} \left[ V^{\pi_{t+1}}(s_1) - V^{\pi_t}(s_1) \right] + \VA_{a_0 \sim \pi_{t+1}(\cdot \mid s_0)} \left[ A^{\pi_t}(s_0, a_0) \right].
+\end{align}
+Notice that the term $V^{\pi_{t+1}}(s_1) - V^{\pi_t}(s_1)$ inside the expectation has the exact same structure as the initial difference $V^{\pi_{t+1}}(s_0) - V^{\pi_t}(s_0)$ evaluated at the next state $s_1$. Unrolling this relation recursively over $h = 0, 1, 2, \dots$ along trajectories generated by $\pi_{t+1}$ (and noting that $\lim_{H \to \infty} \gamma^H \mathbb{E}[V^{\pi_{t+1}}(s_H) - V^{\pi_t}(s_H)] = 0$ since value functions are bounded and $\gamma \in [0,1)$), we obtain:
+\begin{align}
+    V^{\pi_{t+1}}(s_0) - V^{\pi_t}(s_0) &= \sum_{h=0}^{\infty} \gamma^h \mathbb{E}_{s_h, a_h \sim \pi_{t+1}} \left[ A^{\pi_t}(s_h, a_h) \;\middle|\; s_0 \right] \notag \\
+    &= \sum_{(s,a)} A^{\pi_t}(s,a) \left( \sum_{h=0}^{\infty} \gamma^h \mathbb{P}^{\pi_{t+1}}(s_h = s \mid s_0) \pi_{t+1}(a \mid s) \right) \notag \\
+    &= \frac{1}{1-\gamma} \mathbb{E}_{(s,a) \sim d^{\pi_{t+1}}_{s_0}} \left[ A^{\pi_t}(s,a) \right],
+\end{align}
+where $d^{\pi_{t+1}}_{s_0}(s,a) = (1-\gamma) \sum_{h=0}^{\infty} \gamma^h \mathbb{P}^{\pi_{t+1}}(s_h = s \mid s_0) \pi_{t+1}(a \mid s)$ is the discounted state-action visitation distribution under $\pi_{t+1}$ starting from $s_0$. \hfill$\blacksquare$
+\subsection{Linear Programming}
+The algorithms seen in the previous sections are implemented with a \textit{dynamic programming} approach; one alternative way to find $V^*(s)$ is through \textbf{linear programming}. Consider the Bellman optimality equation:\begin{equation}
+    V(s)=\max_a \left\{ r(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[V(s')\right]\right\}
+\end{equation}
+we can find such $V$ for each $s$ by solving the following linear program:\begin{align}
+    &\min_{V\in\R^{|S|}} \sum_s V(s) \\
+   \text{such that } & V(s)\ge r(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[V(s')\right], \qquad \forall s\in S, \, a\in A
+\end{align}
+with $\min_{V}$ we are looking for a solution that is, practically, a vector in $\R^{|S|}$, since $V$ assigns a scalar to each state $s$. An LP solver will find a solution $V^*$. This method is not widely used in practice: the problem has $\vert{}S\vert{}$ variables and $\vert{}S\vert{} \times \vert{}A\vert{}$ constraints, and standard LP solvers (e.g. simplex method or interior-point methods) have a polynomial complexity (roughly $O(\vert{}S\vert{}^3 \vert{}A\vert{})$) which becomes prohibitive as the state space grows (even just a few thousand states), while Value Iteration and Policy Iteration handle much larger spaces.
+\section{Finite-Horizon MDPs}
+We consider finite-horizon MDPs, by setting $H\ge 1$ as the horizon: every trajectory of the system will be of length at most $H$. An MDP of that kind is a 6-tuple:\begin{equation}
+    (S,A,r,p,H,\mu_0)
+\end{equation}
+with $p$ being the transition distribution and $\mu_0$ being the initial state distribution ($s_0\sim \mu_0$). Theoretically we don't need to include a discount factor, since we can compute the expected value by summing over a finite number of steps; practically, a discount factor is considered also for these MDPs.
 
 We will consider time-dependent policies:\begin{equation}
     \pi=\{\pi_0,\pi_1,\pi_2,\dots,\pi_{H-1}\}
 \end{equation}
-hence, a policy $\pi$ assign at each pair state-time step an action:\begin{equation}
+hence, a policy $\pi$ assigns an action to each state-time step pair:\begin{equation}
     \pi(s,t)=\pi_t(s).
 \end{equation}
-For example, for the initial time steps $\pi$ might explore, then with $t$ growing, it might start to exploit (this kind of strategy is very common in control). Let's discuss about policy iteration for a finite-horizon MDP with time varying policy. In one execution, the first state is sampled $s_0\sim\mu_0$, and the first action is\begin{equation}
+For example, for the initial time steps $\pi$ might explore, then with $t$ growing, it might start to exploit (this kind of strategy is very common in control). Let's discuss policy iteration for a finite-horizon MDP with time-varying policy. In one execution, the first state is sampled $s_0\sim\mu_0$, and the first action is\begin{equation}
     a_0=\pi_0(s_0)
 \end{equation}
 the transition function is stochastic, hence $s_1$ is given by:\begin{equation}
-    s_1\sim p(\cdot\mid s_0,a_0)
+    s_1\sim p(\cdot\mid s_0,a_0).
 \end{equation}
-with $p$ being the transition distribution. Then we select:\begin{equation}
+Then we select:\begin{equation}
     a_1=\pi_1(s_1)
 \end{equation}
 the first elements of the trajectory are:\begin{equation}
@@ -668,32 +955,32 @@ the trajectory goes on up to $H-1$:\begin{equation}
 \end{equation}
 The finite-horizon value function is defined as\begin{equation}
     V_h^\pi(s)=\VA_\pi\left[
-        r(s,\pi(s))+
-        \sum_{\tau=h+1}^{H-1}r(s_\tau,\pi(s_\tau))
+        r(s,\pi_h(s))+
+        \sum_{\tau=h+1}^{H-1}r(s_\tau,\pi_\tau(s_\tau))
     \right]
 \end{equation}
-where  $s_{\tau+1}\sim p(\cdot\mid s_\tau,\pi(s_\tau))$. The state-action function is\begin{equation}\label{Q_h_pi}
+where $s_h=s$ and $s_{\tau+1}\sim p(\cdot\mid s_\tau,\pi_\tau(s_\tau))$. The state-action function is\begin{equation}\label{Q_h_pi}
     Q_h^\pi(s,a)=\VA_\pi\left[
         r(s,a)+
-        \sum_{\tau=h+1}^{H-1}r(s_\tau,\pi(s_\tau))
+        \sum_{\tau=h+1}^{H-1}r(s_\tau,\pi_\tau(s_\tau))
     \right]
 \end{equation}
-where  $s_{\tau+1}\sim p(\cdot\mid s_\tau,\pi(s_\tau))$. We want to find an optimal policy for each time step:
+where $s_h=s$, $s_{h+1}\sim p(\cdot\mid s,a)$ and $s_{\tau+1}\sim p(\cdot\mid s_\tau,\pi_\tau(s_\tau))$ for $\tau>h$. We want to find an optimal policy for each time step:
 \begin{equation}
     \pi^*=\{\pi^*_0,\pi^*_1,\pi^*_2,\dots,\pi^*_{H-1}\}
 \end{equation}
-\begin{boxobservation}
-    Before the final step, the action-value function is equal to the reward, since there will be no other states (the horizon is $H$).\begin{equation}
+\begin{boxobservation}{}{}
+    At the last time step, the action-value function is equal to the reward, since there will be no other states (the horizon is $H$).\begin{equation}
         Q_{H-1}^*(s,a)=r(s,a).
     \end{equation}
 \end{boxobservation}
-This implies that we can easily infer what is the best action on $s$ at the time step $H-1$:\begin{equation}
+\noindent This implies that we can easily infer what is the best action on $s$ at the time step $H-1$:\begin{equation}
     \pi^*_{H-1}(s)=\operatorname*{arg\,max}_a r(s,a)
 \end{equation}
 so we can infer the value:\begin{equation}
     V_{H-1}^*(s)=Q^*_{H-1}(s,\pi^*_{H-1}(s)).
 \end{equation}
 Thanks to the Bellman equation we can compute the state-action value for $H-2$:\begin{equation}
-    Q_{H-2}^*(s,a)=r(s,a)+V^*_{H+1}(s)
+    Q_{H-2}^*(s,a)=r(s,a)+\VA_{s'\sim p(\cdot\mid s,a)}\left[V^*_{H-1}(s')\right]
 \end{equation}
-by reasoning backwards in this way we can compute the optimal policy for all the time steps $h=H-1,H-2,\dots , 1,0$.
+and, in general, $Q_h^*(s,a)=r(s,a)+\VA_{s'\sim p(\cdot\mid s,a)}\left[V^*_{h+1}(s')\right]$, with $\pi^*_h(s)=\operatorname*{arg\,max}_a Q^*_h(s,a)$ and $V^*_h(s)=Q^*_h(s,\pi^*_h(s))$. By reasoning backwards in this way we can compute the optimal policy for all the time steps $h=H-1,H-2,\dots , 1,0$.
