@@ -62,7 +62,7 @@ A better choice of algorithm is the \textbf{Explore \& Commit}: we try each arm 
 \end{enumerate}
 \subsection{The Hoeffding Inequality and Regret Calculation}
 \begin{boxproposition}{Hoeffding Inequality}{Hoeffding}
- Given a distribution with mean $\mu$, where we have observed $N$ independent  and bounded samples $r_i\in[0,1]$. Let $\delta\in(0,1)$, the following inequality holds with probability at least $1-\delta$:\begin{equation}\label{hoeffding}
+ Consider a distribution with mean $\mu$, where we have observed $N$ independent  and bounded samples $r_i\in[0,1]$. Let $\delta\in(0,1)$, the following inequality holds with probability at least $1-\delta$:\begin{equation}\label{hoeffding}
      \left\vert{}\frac{1}{N}\sum_{i=1}^{N}r_i-\mu \right\vert{}
      \le
      \sqrt{\frac{\ln(\nicefrac{2}{\delta})}{2N}}.
@@ -160,7 +160,7 @@ bounds and the regret:\begin{itemize}
     \label{img:Hoeffding_multi_new} 
 \end{figure}
 For example, in Figure \ref{img:Hoeffding_multi_new} the confidence interval of arm 2 is wider
-because we did not try arm 2 as many times as arm
+because we didn't tried arm 2 as many times as arm
 1 and 3. We select the arm with the highest upper confidence bound, and we make an optimistic assumption: the true mean actually corresponds to the upper confidence bound. 
 
 \begin{itemize}
@@ -205,7 +205,7 @@ we replace this inequality in Equation \eqref{UCB_proof_Step1}:\begin{align}
      &\mu^*-\mu_{I_t}\le2\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(I_t)}}.
 \end{align}
 If $N_t(I_t)$ is small, the bound on the instantaneous regret is large but we have to explore, if it's large, we exploit and the regret is small. The first $K$ rounds (one pull per arm) contribute at most $K$ to the regret, so the total regret summing over all iterations is:\begin{equation}\label{ucb_bound}
-    \text{Regret}_T = \sum_{t=0}^{T-1} (\mu^* - \mu_{I_t}) \le K+\sum_{t=K}^{T-1} 2 \sqrt{\frac{\ln(TK/\delta)}{N_t(I_t)}} \le K+2\sqrt{\ln(TK/\delta)} \cdot \greenText{\sum_{t=K}^{T-1} \sqrt{\frac{1}{N_t(I_t)}}}.
+    \text{Regret}_T = \sum_{t=0}^{T-1} (\mu^* - \mu_{I_t}) \le K+\sum_{t=K}^{T-1} 2 \sqrt{\frac{\ln(KT/\delta)}{N_t(I_t)}} \le K+2\sqrt{\ln(KT/\delta)} \cdot \greenText{\sum_{t=K}^{T-1} \sqrt{\frac{1}{N_t(I_t)}}}.
 \end{equation}
 \begin{boxtheorem}{Regret of the UCB}{}
     With the UCB algorithm, the following bound holds:
@@ -218,7 +218,7 @@ If $N_t(I_t)$ is small, the bound on the instantaneous regret is large but we ha
     \end{equation}
     with probability $1-\delta$.
 \end{boxtheorem}
-\noindent\textit{Proof}:  We want to bound the \greenText{summation term} appearing in the UCB regret bound in Equation \eqref{ucb_bound}. First we cluster the pulled arms into $K$ groups, where the $i$-th group contains all steps where arm $i$ is pulled:\begin{equation}
+\noindent\textit{Proof}:  We want to bound the \greenText{ summation term } appearing in the UCB regret bound in Equation \eqref{ucb_bound}. First we cluster the pulled arms into $K$ groups, where the $i$-th group contains all steps where arm $i$ is pulled:\begin{equation}
     \sum_{t=K}^{T-1}\sqrt{\frac{1}{N_t(I_t)}}=\sum_{i=1}^{K}\sum_{t=K}^{T-1}\mathbb{1}\{I_t=i\}\sqrt{\frac{1}{N_t(i)}}
 \end{equation}
 then, since each time arm $i$ is pulled its counter increases by one,\begin{equation}\label{specific}

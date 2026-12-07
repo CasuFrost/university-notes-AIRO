@@ -1,0 +1,307 @@
+\chapter{Imitation Learning}\label{chap:IL}
+Until now we always assumed that the reward function $r(s,a)$ of the MDP is given. In many real problems, however, \textit{designing a reward is hard}: a poorly specified reward can be exploited by the agent in ways that were never intended, while the desired behavior (driving ``well'', handling an object ``gently'') is easy to show but difficult to write down as a formula. So the question of this chapter is: given an MDP, what happens if we cannot get access to a reward?
+
+One possible answer is to \textbf{learn by imitation of an expert}. For simplicity we assume that the expert is a (nearly) optimal policy $\pi^\star$. The general scheme is:
+\begin{enumerate}
+    \item \textbf{collect expert demonstrations}, i.e., a dataset of states visited by the expert together with the actions it performed;
+    \item \textbf{use a machine learning algorithm} to learn a map from states to actions (a regression or a classification problem, with a loss that can be the negative log-likelihood or the squared error);
+    \item \textbf{generate a policy} from the learned map.
+\end{enumerate}
+In the second part of the chapter we will see what can be done when the expert provides weaker information than full demonstrations (comparisons, scalar feedback), which is the setting of \textit{learning from human feedback}.
+
+\section{Behavior Cloning}
+\textbf{Behavior cloning} (BC) is the simplest form of imitation learning: it reduces the problem to \textit{supervised learning}. We collect a dataset of expert transitions
+\begin{equation}
+    \mathcal D=\{(s_i,a_i^\star)\}_{i=1}^{N},\qquad s_i\sim d_\mu^{\pi^\star},\quad a_i^\star\sim\pi^\star(\cdot\mid s_i),
+\end{equation}
+where the states are distributed according to the state distribution induced by the expert. We then look for the parameters of a policy $\pit$ that best reproduce the expert actions:
+\begin{equation}
+    \btheta^{BC}=\arg\min_{\btheta}\ \frac{1}{N}\sum_{i=1}^{N}\ell\big(\pit(\cdot\mid s_i),a_i^\star\big).
+\end{equation}
+The loss $\ell$ is chosen according to the type of policy:
+\begin{itemize}
+    \item for a \textit{stochastic} policy (discrete actions, or Gaussian policy), the \textbf{negative log-likelihood} $\ell=-\ln\pit(a_i^\star\mid s_i)$, which is the maximum-likelihood estimate of the expert's conditional distribution;
+    \item for a \textit{deterministic} policy $a=\mu_\btheta(s)$ with continuous actions, the \textbf{squared error} $\ell=\|\mu_\btheta(s_i)-a_i^\star\|^2$.
+\end{itemize}
+In the example of a self-driving car, $\mathbf X$ is the set of images from the camera, $\mathbf Y$ the steering commands given by the expert, and the learned policy is the map from the image (state) to the steering direction (control).
+
+\subsection{Issues of Behavior Cloning}
+Behavior cloning is easy to implement and uses all the tools of supervised learning, but it has a fundamental issue. Assume that the rewards are in $[0,1]$.
+\begin{boxtheorem}{Behavior Cloning Guarantee}{BC_teo}
+    Let $\epsilon$ be the (expected) prediction error of the learned policy $\hat\pi$ on the expert state distribution $d_\mu^{\pi^\star}$. Behavior cloning, with probability $1-\delta$ (over the sampling of the dataset), returns a policy $\hat\pi$ such that
+    \begin{equation}
+        V^{\pi^\star}-V^{\hat\pi}\le\frac{2}{(1-\gamma)^2}\,\epsilon.
+    \end{equation}
+\end{boxtheorem}
+The bound is \textbf{quadratic} in the effective horizon $\frac{1}{1-\gamma}$. This is worse than what we would expect from a ``statistical'' error alone (an error $\epsilon$ at every step would cost $\epsilon$ per step, hence a loss linear in the horizon $\frac{\epsilon}{1-\gamma}$). \textit{Why?}
+
+A proof can be obtained using the \textit{performance difference lemma}, which states that for any two policies $\pi,\pi'$:
+\begin{equation}
+    V^{\pi'}(s_0)-V^{\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi'},\,a\sim\pi'(\cdot\mid s)}\left[A^{\pi}(s,a)\right].
+\end{equation}
+Choosing $\pi'=\pi^\star$ and $\pi=\hat\pi$ we get
+\begin{equation}
+    V^{\pi^\star}(s_0)-V^{\hat\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi^\star}}\left[\VA_{a\sim\pi^\star(\cdot\mid s)}A^{\hat\pi}(s,a)\right].
+\end{equation}
+The state distribution is the one of the expert, which is exactly the one on which the error $\epsilon$ is controlled. The inner expectation is zero if $\hat\pi$ and $\pi^\star$ agree in $s$, and in general it is bounded by (a constant times) the difference between the two policies in $s$ multiplied by the range of the advantage, $|A^{\hat\pi}|\le\frac{1}{1-\gamma}$. So one factor $\frac{1}{1-\gamma}$ comes from the lemma, one from the range of the advantage: this gives the quadratic dependence.
+
+The intuitive reason is the following: \textbf{predictions affect future inputs}, inducing a \textit{distribution shift}. The learner is trained on states $s\sim d_\mu^{\pi^\star}$ (i.i.d. supervised learning), but it is \textit{tested} on the states $s\sim d_\mu^{\hat\pi}$ generated by its own actions. Once we make a mistake, we end up in a state that is not in the training data (the expert never made that mistake, so it never showed how to recover from it); there the policy is likely to make another mistake, and the errors compound over time, each one potentially costing up to $\frac{1}{1-\gamma}$ in the remaining horizon.
+
+\section{Interactive Imitation Learning: DAgger}
+Can we alleviate the distribution shift? Yes, by setting up an \textbf{interactive} process where we continuously query the expert: instead of collecting data only where the expert goes, we use interaction \textit{to collect data where the learned policy goes}, and we ask the expert what it would have done in those states. The expert only has to \textit{label} the states visited by the learner, not to demonstrate a whole trajectory.
+
+The best-known algorithm is \textbf{DAgger} (\textit{Dataset Aggregation}), described in Algorithm \ref{alg:DAgger}: at each iteration the current policy is executed, the visited states are labeled by the expert, the new data are \textit{aggregated} with all the previous ones, and a new policy is trained on the aggregate dataset (iteration $0$ is just behavior cloning).
+\begin{algorithm}[H]
+\caption{DAgger (Dataset Aggregation)}\label{alg:DAgger}
+\begin{algorithmic}[1]
+    \State Collect expert data $\mathcal D_0=\{(s,\pi^\star(s))\}$ and train $\pi_{0}$ by behavior cloning
+    \For{$n=1,2,\dots,N$}
+        \State Execute $\pi_{n-1}$ in the environment and record the visited states $\{s\}$
+        \State \textbf{Query the expert} on these states: $\mathcal D_n^{\text{new}}=\{(s,\pi^\star(s))\}$
+        \State Aggregate: $\mathcal D_n=\mathcal D_{n-1}\cup\mathcal D_n^{\text{new}}$
+        \State Train $\pi_n$ on $\mathcal D_n$ (supervised learning)
+    \EndFor
+    \State \Return the best policy $\pi_n$ (e.g., on a validation set)
+\end{algorithmic}
+\end{algorithm}
+In practice, the first iterations are often run with a mixture of the two policies (executing the expert with probability $\beta_n$ and the learner with probability $1-\beta_n$, with $\beta_n\to0$). Since the training data now come from the states visited by the learner itself, the train and test distributions match, and one can show that the error grows only \textbf{linearly} in the horizon (a \textit{no-regret} reduction to online learning), without the quadratic factor of behavior cloning. The price is that we need an expert that is \textbf{available online} and that can be queried an arbitrary number of times, which is not always possible (a human cannot label thousands of states in real time).
+
+\section{Offline Reinforcement Learning}
+At the opposite extreme of interactive imitation we have \textbf{offline RL}: we are given only a \textit{fixed dataset} $\mathcal D=\{(s,a,r,s')\}$ logged by a behavior policy $\pi_\beta$ (not to be confused with the initial distribution $\mu$), and there is \textbf{no more interaction} with the environment. Differently from behavior cloning:
+\begin{itemize}
+    \item the dataset contains \textit{rewards};
+    \item the behavior policy $\pi_\beta$ need not be good or optimal: typical examples are treatment logs, traffic data, driving records.
+\end{itemize}
+A natural idea is to run an off-policy algorithm such as Q-learning on $\mathcal D$, but this fails, and for a new reason: an action never tried in the data has a value $Q(s,a)$ which is determined by the initialization and by the generalization of the function approximator (\textit{extrapolation}), not by the MDP. The $\max_{a'}$ in the Bellman target selects precisely the actions whose value is (erroneously) generous; online this would be a form of optimism (like UCB) and the agent would try the action and correct the estimate, but offline \textbf{nothing ever tests it}, so the error propagates through bootstrapping and the algorithm diverges.
+
+The remedy is \textbf{pessimism} about what the data does not cover. There are several ways to introduce it:
+\begin{itemize}
+    \item \textbf{TD3+BC}: a behavior-cloning term is added to the actor objective, so that the policy stays close to $\pi_\beta$:
+    \begin{equation}
+        \btheta\leftarrow\arg\max_\btheta\ \VA_{(s,a)\sim\mathcal D}\left[\lambda\,Q(s,\mu_\btheta(s))-\|\mu_\btheta(s)-a\|^2\right],
+    \end{equation}
+    with $\lambda>0$ a normalizing weight;
+    \item \textbf{CQL} (Conservative Q-Learning): the critic loss is regularized to push $Q$ \textit{down} on the actions that the data do not support, and up on those in the data:
+    \begin{equation}
+        \VA_{s\sim\mathcal D}\left[\ln\sum_{a}e^{Q(s,a)}\right]-\VA_{(s,a)\sim\mathcal D}\left[Q(s,a)\right];
+    \end{equation}
+    \item \textbf{IQL} (Implicit Q-Learning): the operator $\max_{a'}$ is replaced by an \textit{expectile} computed only over the actions of the dataset, so that no out-of-distribution action is ever evaluated.
+\end{itemize}
+
+\section{Inverse Reinforcement Learning}
+Behavior cloning copies the actions of the expert but does not understand \textit{why} the expert acts that way. \textbf{Inverse Reinforcement Learning} (IRL) tries instead to recover the reward (or cost) function that the expert is optimizing: we assume that the expert is optimal \textit{for the true cost}, and we infer such a cost from the demonstrations. Once the cost is known, a policy is obtained by solving the (forward) RL problem, which in general generalizes better than a policy that only copies the demonstrations, since it can reason about states never visited by the expert.
+
+We make two assumptions:
+\begin{itemize}
+    \item the \textbf{transition function is known}, and we have a dataset $\mathcal D=\{(s_i^\star,a_i^\star)\}_{i=1}^N$ of expert state-action pairs;
+    \item the true cost is \textbf{linear} in some known features $\boldsymbol\phi(s,a)\in\R^d$:
+    \begin{equation}
+        c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a),\qquad \mathbf w\in\R^d.
+    \end{equation}
+\end{itemize}
+The first thing to notice is that, under linearity, the objective of a policy is a function of its \textit{feature expectations}:
+\begin{equation}
+    \VA_\pi\left[\sum_{h=0}^{\infty}\gamma^h c(s_h,a_h)\right]=\frac{1}{1-\gamma}\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)\right]=\frac{1}{1-\gamma}\mathbf w^\top\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right].
+\end{equation}
+Therefore, if a policy $\pi$ \textbf{matches the feature expectations of the expert}, i.e.,
+\begin{equation}\label{feature_matching}
+    \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right],
+\end{equation}
+then it has the same cost as the expert \textit{for every} $\mathbf w$, in particular for the unknown true one. The right-hand side can be estimated from the dataset with the empirical \textbf{average feature count}
+\begin{equation}
+    \hat{\boldsymbol\phi}^\star=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^\star,a_i^\star),
+\end{equation}
+which summarizes the distribution of the expert trajectories.
+
+The problem is that the feature-matching condition of Equation \eqref{feature_matching} is \textbf{ill-posed}: there are infinitely many policies (and costs) satisfying it. We need a principle to choose among them, which is the \textit{maximum entropy} principle.
+
+\subsection{Entropy and the Maximum Entropy Principle}
+\begin{boxdefinition}{Entropy}{}
+    Given a (discrete) distribution $P$ on a set $X$, its entropy is
+    \begin{equation}
+        \mathrm{Entropy}(P)=-\sum_{x\in X}P(x)\ln P(x)=-\VA_{x\sim P}\left[\ln P(x)\right].
+    \end{equation}
+    Higher entropy means higher uncertainty: a deterministic distribution has entropy $0$, the uniform distribution has the highest entropy ($\ln|X|$).
+\end{boxdefinition}
+Suppose we want a distribution whose mean and covariance matrix equal some given values: there are infinitely many such distributions. The \textbf{maximum entropy principle} says to choose the \textit{least committing} one, i.e., the one with the maximum entropy, which makes no assumption beyond the constraints (for a fixed mean and covariance, it is the Gaussian). Applied to our problem, among all the policies that match the expert's feature expectations, we pick the one that is \textit{as random as possible}, so that the only structure it has is the one forced by the data.
+
+\subsection{Maximum Entropy IRL}
+We look for a policy that solves
+\begin{equation}\label{maxent_prob}
+    \begin{cases}
+        \displaystyle\max_{\pi}\ \VA_{s\sim d_\mu^\pi}\left[\mathrm{Entropy}\big(\pi(\cdot\mid s)\big)\right]\\[1.5ex]
+        \text{ s.t. }\ \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right].
+    \end{cases}
+\end{equation}
+First we rewrite the objective. Since
+\begin{equation}
+    \VA_{s\sim d_\mu^\pi}\left[\mathrm{Entropy}\big(\pi(\cdot\mid s)\big)\right]=-\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right],
+\end{equation}
+we have that
+\begin{equation}
+    \arg\max_\pi\VA_{s\sim d_\mu^\pi}\left[\mathrm{Entropy}\big(\pi(\cdot\mid s)\big)\right]=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right].
+\end{equation}
+Then we handle the constraint using \textbf{Lagrange multipliers}, with a multiplier $\mathbf w\in\R^d$ (one for each feature), obtaining the min-max problem
+\begin{equation}
+    \max_{\mathbf w\in\R^d}\ \min_{\pi}\ \underbrace{\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right]+\mathbf w^\top\left(\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right]\right)}_{\ell(\pi,\mathbf w)}.
+\end{equation}
+Notice that the multiplier $\mathbf w$ plays exactly the role of the \textbf{weights of the cost}: the Lagrangian formulation tells us that the cost to learn is $c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$.
+
+For a \textit{fixed} $\mathbf w$, the inner minimization is
+\begin{equation}
+    \pi^{\mathbf w}=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)+\ln\pi(a\mid s)\right]
+\end{equation}
+(the term depending only on the expert is a constant in $\pi$). This is \textbf{an RL problem with cost} $c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$, but with an additional term $\ln\pi(a\mid s)$ that rewards a high entropy: it is the maximum-entropy RL problem of the previous chapter, written in terms of costs and with temperature $1$. It can be solved by \textbf{soft value iteration}: defining the soft values
+\begin{equation}
+    Q(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[V(s')\right],\qquad V(s)=-\ln\sum_{a}e^{-Q(s,a)},
+\end{equation}
+the optimal policy is the Boltzmann policy $\pi^{\mathbf w}(a\mid s)\propto e^{-Q(s,a)}$ (low cost $\Rightarrow$ high probability). For the outer maximization over $\mathbf w$ we use the gradient of the Lagrangian: by the envelope argument,
+\begin{equation}
+    \nabla_{\mathbf w}\ell(\pi^{\mathbf w},\mathbf w)=\VA_{s,a\sim d_\mu^{\pi^{\mathbf w}}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right],
+\end{equation}
+that is, the difference between the feature counts of the current policy and those of the expert. Since we are maximizing over $\mathbf w$, we perform a gradient \textit{ascent} step: if the learner visits a feature more often than the expert, the cost of that feature is increased, and vice versa. The resulting procedure is Algorithm \ref{alg:MaxEntIRL}.
+\begin{algorithm}[H]
+\caption{Maximum Entropy IRL}\label{alg:MaxEntIRL}
+\begin{algorithmic}[1]
+    \State Initialize $\mathbf w^0\in\R^d$
+    \For{$t=0,1,\dots,T-1$}
+        \State $\pi^t=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[(\mathbf w^t)^\top\boldsymbol\phi(s,a)+\ln\pi(a\mid s)\right]$ \quad\greenText{(best response: soft value iteration)}
+        \State $\mathbf w^{t+1}=\mathbf w^t+\eta\left(\VA_{s,a\sim d_\mu^{\pi^t}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right]\right)$ \quad\greenText{(gradient update: $\mathbf w^{t+1}=\mathbf w^t+\eta\nabla_{\mathbf w}\ell(\pi^t,\mathbf w^t)$)}
+    \EndFor
+    \State \Return $\bar\pi=\mathrm{Uniform}(\pi^0,\dots,\pi^{T-1})$
+\end{algorithmic}
+\end{algorithm}
+In practice the expectation under the expert is replaced by the average feature count $\hat{\boldsymbol\phi}^\star$ computed from the dataset, and the one under $\pi^t$ is computed exactly (the dynamics are known) or by sampling. The returned policy $\bar\pi$ is a \textit{mixture}: at the beginning of each episode one of the policies $\pi^0,\dots,\pi^{T-1}$ is drawn uniformly and followed for the whole episode.
+
+\begin{boxobservation}{}{}
+    In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(-\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate low-cost trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires to \textit{solve an RL problem} (the inner loop), which is expensive.
+\end{boxobservation}
+
+\section{Human-in-the-Loop Reinforcement Learning}
+Demonstrations are not always available: for many tasks it is easier for a human to \textit{judge} the behavior of the agent than to perform the task or to write a reward. In \textbf{human-in-the-loop RL} the human is part of the learning process. There are different possible assumptions about the availability of the human:
+\begin{itemize}
+    \item the human \textbf{watches all the time} and gives feedback at every step;
+    \item the human \textbf{watches periodically};
+    \item the human \textbf{can be sent queries} by the agent.
+\end{itemize}
+The advantages are that we can teach \textbf{harder tasks}, where we cannot easily define the reward, and that we can \textbf{avoid reward exploitation}, since the human can notice and penalize unwanted behaviors. The main approaches are:
+\begin{itemize}
+    \item \textbf{preference-based learning}: the human is asked to compare two trajectories (or segments of trajectories);
+    \item \textbf{advantage-based learning} (COACH and TAMER): the human gives (possibly continuous) feedback on single actions.
+\end{itemize}
+
+\subsection{Preference-Based Learning}
+Let $\sigma=\big((s_0,a_0),\dots,(s_{k-1},a_{k-1})\big)$ be a \textit{segment} of a trajectory. The human is shown two segments $\sigma^0,\sigma^1$ and indicates which one is preferable. We learn a reward model $\hat r_\psi(s,a)$, with parameters $\psi$, by formulating the problem as a \textbf{binary classification}: the \textit{preference predictor} is
+\begin{equation}
+    P_\psi\left[\sigma^1\succ\sigma^0\right]=\frac{\exp\sum_t\hat r_\psi(s_t^1,a_t^1)}{\sum_{i\in\{0,1\}}\exp\sum_t\hat r_\psi(s_t^i,a_t^i)},
+\end{equation}
+where $\sigma^1\succ\sigma^0$ is the event that segment $1$ is preferable to segment $0$: the probability of preferring a segment is a softmax of the \textit{sum of the rewards} over the segment. Given a dataset of labeled comparisons $(\sigma^0,\sigma^1,y)$, where $y=(y(0),y(1))$ is the distribution chosen by the human (e.g., $(1,0)$ if $\sigma^0$ is preferred, $(0.5,0.5)$ if the two are equal), the reward model is learned by minimizing the \textbf{cross entropy}:
+\begin{equation}
+    \mathcal L^{\text{Reward}}(\psi)=-\VA_{(\sigma^0,\sigma^1,y)}\left[y(0)\ln P_\psi[\sigma^0\succ\sigma^1]+y(1)\ln P_\psi[\sigma^1\succ\sigma^0]\right].
+\end{equation}
+The overall procedure alternates the following steps:
+\begin{enumerate}
+    \item collect samples via interactions with the environment (with the current policy);
+    \item collect human preferences on pairs of segments;
+    \item optimize the reward model using the cross-entropy loss;
+    \item optimize the policy with an off-policy algorithm using the learned reward $\hat r_\psi$.
+\end{enumerate}
+
+\subsection{RLHF: a Reward Model from Comparisons}
+This framework is the basis of \textbf{Reinforcement Learning from Human Feedback} (RLHF). The starting point is that people cannot write a reward, nor score outputs reliably, but \textit{they can compare two}. The \textbf{Bradley--Terry} model assumes that the preference is a logistic function of a difference of rewards:
+\begin{equation}
+    \mathbb P(\tau_1\succ\tau_2)=\frac{e^{R(\tau_1)}}{e^{R(\tau_1)}+e^{R(\tau_2)}}=\sigma\big(R(\tau_1)-R(\tau_2)\big),
+\end{equation}
+where $\sigma(x)=\frac{1}{1+e^{-x}}$ is the sigmoid and $R(\tau)$ is the (trajectory-level) reward model. Given a dataset $\mathcal D$ of pairs $(\tau^+,\tau^-)$, where $\tau^+$ is the preferred one, we fit $R$ by \textit{maximum likelihood} on the observed choices:
+\begin{equation}
+    \mathcal L(R)=-\sum_{(\tau^+,\tau^-)\in\mathcal D}\ln\sigma\big(R(\tau^+)-R(\tau^-)\big).
+\end{equation}
+This is the cross-entropy loss of the previous section: a binary classifier. We then optimize $R$ with RL, as in step 4: $R$ stands in for the reward that nobody wrote. Two warnings:
+\begin{itemize}
+    \item $R$ is determined only \textit{up to an additive constant} (only differences appear in the loss), so its zero has no meaning;
+    \item $R$ is accurate where people compared things, and \textit{unconstrained elsewhere}.
+\end{itemize}
+
+\paragraph{Optimizing the reward model on a leash.} Because of the second warning, we do not maximize $R$ freely, but we require the policy to stay close to a \textit{reference policy} $\pi_{\text{ref}}$ (the model before this stage), solving
+\begin{equation}
+    \max_\pi\ \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi_{\text{ref}}\big),
+\end{equation}
+where $\beta>0$ prices the trade-off between reward and deviation from $\pi_{\text{ref}}$. This is the same computation as maximum-entropy RL, with $\pi_{\text{ref}}$ in place of the uniform policy (indeed $-\mathrm{KL}(\pi\Vert\mathrm{Unif})=\mathrm{Entropy}(\pi)+\text{const}$), and it has a closed-form solution. Defining
+\begin{equation}
+    \pi^\star(\tau)=\frac{1}{Z}\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},\qquad Z=\sum_\tau\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},
+\end{equation}
+we can write the objective as
+\begin{align}
+    \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)}\right]&=-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta}}\right]\\
+    &=-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi^\star\big)+\beta\ln Z,
+\end{align}
+which is maximized by $\pi=\pi^\star$ (the KL is nonnegative and zero if and only if the two distributions coincide). Notice the \textit{direction} of the KL: here it is $\mathrm{KL}(\pi\Vert\pi_{\text{ref}})$, with the new policy in the first argument, unlike the trust-region constraint of the natural policy gradient.
+
+In practice, the problem is solved with \textbf{PPO} on the fitted reward, with the KL term in the objective. This is the pipeline used for instruction-following language models: \textit{demonstrations} (supervised fine-tuning, i.e., behavior cloning of human-written answers), then \textit{reward model} (from comparisons), then \textit{PPO}. In this case a trajectory $\tau$ is a prompt together with the generated response. The role of $\beta$ is crucial: for small $\beta$ the optimizer finds the gaps of the reward model, while for large $\beta$ nothing moves from $\pi_{\text{ref}}$. Finally, the closed form above holds for \textit{one prompt and one response}, not for a general MDP.
+
+\subsection{DPO: Preferences without a Reward Model}
+\textbf{Direct Preference Optimization} (DPO) removes the reward model and the RL step. The idea is to read the tilted optimum \textit{backwards}: from the expression of $\pi^\star$ we get that \textbf{every policy defines a reward}:
+\begin{equation}
+    R(\tau)=\beta\ln\frac{\pi^\star(\tau)}{\pi_{\text{ref}}(\tau)}+\beta\ln Z.
+\end{equation}
+Plugging this expression into the Bradley--Terry loss, the term $\beta\ln Z$ \textit{cancels} in the difference $R(\tau^+)-R(\tau^-)$ (it depends on the prompt but not on the response), and we can fit the policy $\pi_\btheta$ directly:
+\begin{equation}
+    \mathcal L_{\text{DPO}}(\btheta)=-\sum_{(\tau^+,\tau^-)\in\mathcal D}\ln\sigma\left(\beta\ln\frac{\pit(\tau^+)}{\pi_{\text{ref}}(\tau^+)}-\beta\ln\frac{\pit(\tau^-)}{\pi_{\text{ref}}(\tau^-)}\right).
+\end{equation}
+This is \textit{ordinary supervised learning}: no reward model, no sampling, no RL. When a maximizer exists, it has the same optimum as fitting $R$ and then solving the KL-regularized problem. Two caveats:
+\begin{itemize}
+    \item the comparisons are fixed and were collected under \textit{another} policy, so the method is \textbf{off-policy} again;
+    \item there are no new comparisons at the current behavior of the policy: this is the reason why \textit{online} variants of DPO exist.
+\end{itemize}
+The difference between the two pipelines is summarized as follows: both start by pretraining a base LLM and letting it produce pairs of outputs; in \textbf{RLHF} a reward model mimics the human ratings and the LLM is trained to receive high feedback from the reward model, while in \textbf{DPO} the LLM is directly trained to assign high probability to positive examples and low probability to negative ones.
+
+\subsection{RLVR and GRPO: when the Reward can be Checked}
+If an answer \textit{can be checked} (unit tests, arithmetic, a proof checker), the check itself is the reward: this is \textbf{Reinforcement Learning with Verifiable Rewards} (RLVR),
+\begin{equation}
+    \max_\pi\ \VA_{\tau\sim\pi}\left[v(\tau)\right]-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi_{\text{ref}}\big),\qquad v(\tau)\in\{0,1\}.
+\end{equation}
+A verifier is not \textit{fitted}, so there is no out-of-distribution region for the optimizer to exploit.
+
+\textbf{GRPO} (Group Relative Policy Optimization) is a PPO-style algorithm designed for this setting that has \textbf{no critic}. For each prompt we sample a group of $G$ answers $\tau_1,\dots,\tau_G$ from the current policy $\pi_t$, obtaining the rewards $r_1,\dots,r_G$; the \textit{group itself is the baseline}, and the advantage of each answer is its standardized reward:
+\begin{equation}
+    \hat A_i=\frac{r_i-\mathrm{mean}(r_1,\dots,r_G)}{\mathrm{std}(r_1,\dots,r_G)}.
+\end{equation}
+Then we perform a PPO-style clipped step with these advantages, importance ratios $\rho_i(\btheta)=\frac{\pit(\tau_i)}{\pi_t(\tau_i)}$ and all:
+\begin{equation}
+    L^{\text{GRPO}}(\btheta)=\VA\left[\frac{1}{G}\sum_{i=1}^{G}\min\Big(\rho_i(\btheta)\hat A_i,\ \operatorname{clip}\big(\rho_i(\btheta),1-\epsilon,1+\epsilon\big)\hat A_i\Big)\right]-\beta\,\mathrm{KL}\big(\pit\,\Vert\,\pi_{\text{ref}}\big).
+\end{equation}
+Compared to PPO there is no value network to train: the baseline comes from the other samples of the same prompt, which is the same variance-reduction idea of the baseline in REINFORCE. Limitations of RLVR:
+\begin{itemize}
+    \item a verifier checks only what it was written to check: \textit{a wrong answer can pass the tests};
+    \item it is silent outside checkable tasks: style, honesty, whether to answer at all.
+\end{itemize}
+
+\subsection{Reward Hacking}
+A fitted reward $R$ is constrained only where there is data. However well $R$ fits the data, its \textit{maximizer} can be the worst output off the data. To see this, take $R=R_{\text{true}}$ everywhere except at one unseen trajectory $\tau_0$, and set $R(\tau_0)>r_{\max}$: the fit on the data is perfect, but the optimizer will choose $\tau_0$, whatever its true quality.
+
+This is the \textbf{same failure} that we have met several times: an optimizer searching a \textit{fitted function} (the $\max$ over a noisy critic in DQN, a learned model, the surrogate of PPO, and now the reward model). The defenses are structural, not statistical:
+\begin{itemize}
+    \item \textbf{stay near the data}: this is the role of the KL term in RLHF;
+    \item \textbf{keep collecting comparisons at the new behavior}: it is DAgger, for rewards;
+    \item \textbf{use a verifier} where the task allows one.
+\end{itemize}
+None of these makes the problem go away: it is an open problem.
+
+\subsection{TAMER and COACH}
+We conclude with two methods that use human feedback on single actions, given while the agent is acting (the human watches all the time).
+\begin{itemize}
+    \item \textbf{TAMER}:
+    \begin{itemize}
+        \item it trains a \textbf{reward model} $\hat H(f(s),a)$ that maps a state representation $f(s)$ to a vector of per-action rewards, using the direct real-valued reward targets given by the human;
+        \item since human feedback is delayed with respect to the action it refers to, it is applied \textit{uniformly} to the past steps in a fixed relative time window, and the model is optimized with a weighted mean squared error;
+        \item the policy is greedy: $\pi(s)=\arg\max_a\hat H(f(s),a)$;
+        \item \textit{limits}: it is hard for humans to assign numerical scores; it is good for shaping, but the resulting policy is \textbf{myopic} (it maximizes immediate human reward, not the return); experiments have been done only in environments where human feedback is easy to give.
+    \end{itemize}
+    \item \textbf{COACH}:
+    \begin{itemize}
+        \item it trains directly a \textbf{policy} that maps the state representation to an action; the human feedback, in $\{-1,0,+1\}$, is interpreted as the \textbf{advantage} $A(s,a)$, and the policy is updated in an actor-critic style with the policy gradient $\nabla_\btheta\ln\pit(a\mid s)\,\cdot\,\text{feedback}$;
+        \item feedback is applied to the past with an \textit{exponentially decaying} weight, as in eligibility traces ($E_t=\lambda E_{t-1}+\nabla_\btheta\ln\pit(a_t\mid s_t)$ with the human feedback in place of the TD error);
+        \item the \textit{likelihood weighting} (importance ratio between the current and the old policy) enables the use of a replay buffer;
+        \item \textit{limits}: the human must adjust the expectations over time (since the feedback is relative to the current policy); experiments have been done only in environments where human feedback is easy to give.
+    \end{itemize}
+\end{itemize}

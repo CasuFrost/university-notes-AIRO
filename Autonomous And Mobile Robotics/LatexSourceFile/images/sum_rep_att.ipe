@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!DOCTYPE ipe SYSTEM "ipe.dtd">
 <ipe version="70218" creator="Ipe 7.2.28">
-<info created="D:20261203171037" modified="D:20261203171352"/>
+<info created="D:20261203171037" modified="D:20261207145003"/>
 <ipestyle name="basic">
 <symbol name="arrow/arc(spx)">
 <path stroke="sym-stroke" fill="sym-stroke" pen="sym-pen">
@@ -371,36 +371,36 @@ h
 208 640 m
 288 616 l
 </path>
-<path stroke="0.502 0 1" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path stroke="0.502 0 1" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 640 m
 260 640 l
 </path>
-<path stroke="0.706 0.133 0.247" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path stroke="0.706 0.133 0.247" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 640 m
 316 640 l
 </path>
-<path matrix="1 0 0 1 0 24" stroke="0.706 0.133 0.247" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path matrix="1 0 0 1 0 24" stroke="0.706 0.133 0.247" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 640 m
 316 640 l
 </path>
-<path matrix="1 0 0 1 0 -24" stroke="0.706 0.133 0.247" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path matrix="1 0 0 1 0 -24" stroke="0.706 0.133 0.247" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 640 m
 316 640 l
 </path>
-<path stroke="0.502 0 1" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path stroke="0.502 0 1" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 664 m
 264.008 656.984 l
 </path>
-<path stroke="0.502 0 1" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path stroke="0.502 0 1" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 616 m
 263.85 623.15 l
 </path>
 <use matrix="1 0 0 1 0.00049037 0.00032427" name="mark/disk(sx)" pos="288 640" size="small"/>
-<path stroke="0 0.502 0.753" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path matrix="0.736845 0 0 0.582566 75.7886 277.176" stroke="0 0.502 0.753" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 664 m
 288 652 l
 </path>
-<path stroke="0 0.502 0.753" arrow="linear/small" opacity="50%" stroke-opacity="opaque">
+<path matrix="0.602059 0 0 0.602059 114.607 245.132" stroke="0 0.502 0.753" arrow="linear/tiny" opacity="50%" stroke-opacity="opaque">
 288 616 m
 288 628 l
 </path>

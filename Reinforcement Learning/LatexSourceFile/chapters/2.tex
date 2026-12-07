@@ -33,7 +33,7 @@ A \textbf{Markov Decision Process (MDP)} is a sequential decision making scheme 
     \text{ or }\quad &s'\sim \Prob(\cdot  \mid s,a)
 \end{align}
 \begin{boxnotation}{}{}
-    Also in the following chapters, the transition dynamics may be denoted $p$, in particular:\begin{equation}
+    In the following chapters, the transition dynamics may be denoted $p$, in particular:\begin{equation}
         p(s'\mid s,a)
     \end{equation}
     is the probability of ending in $s'$ by applying $a$ on $s$, hence we will also write $s'\sim p(\cdot\mid s,a)$.
@@ -101,7 +101,7 @@ A basic example of a Markov decision process is a robotic manipulator with a han
     \item the policy maps each configuration+ball position to a torque for the joints,
     \item the cost (opposite of the reward) is the magnitude of the torque and the distance to the goal.
 \end{itemize}
-\subsection{MDP Horizon}
+\subsection{The Value Function}
 In Definition \ref{def:MDP} we introduced a discount factor $\gamma\in[0,1)$. This term weights the importance of immediate rewards with respect to future rewards:\begin{itemize}
     \item $\gamma=0$: our agent only cares about immediate rewards.
     \item $\gamma\to 1$: immediate and future rewards become (almost) equally important. The value $\gamma=1$ is excluded from the definition since the infinite sum of rewards may diverge.
@@ -161,7 +161,7 @@ the policy:\begin{equation}\label{Bellman_V}
 \end{equation}
 \end{boxtheorem}
 \noindent The Bellman equation can be applied to the action-value function, for a deterministic reward:\begin{equation}\label{Bellman_Q}
-    Q^\pi(s,\greenText{a})=R(s,\greenText{a})+\gamma\sum_{s'\in S}\Prob(s' \mid s,\greenText{a})V^\pi(s').
+    \boxed{Q^\pi(s,\greenText{a})=R(s,\greenText{a})+\gamma\sum_{s'\in S}\Prob(s' \mid s,\greenText{a})V^\pi(s')}.
 \end{equation}
 In Equation \eqref{Bellman_V} the action $\greenText{a}$ is averaged according to $\pi(\cdot\mid s)$, while in Equation \eqref{Bellman_Q} the action $\greenText{a}$ is an argument of $Q^\pi$ and is fixed (as highlighted by the \greenText{ green } characters). As a result of these equations we have the following identity:
 \begin{equation}
@@ -211,7 +211,8 @@ This example intuitively illustrates how \textit{the optimal value propagates ba
     \begin{equation}\label{BellmanEquation}
         V^*(s) = \max_{a \in A} \left[ R(s,a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right], \quad \forall s \in S.
     \end{equation}
-    Moreover, defining the optimal action-value function $Q^*(s,a) = R(s,a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s')$, the deterministic greedy policy
+    Moreover, defining the optimal action-value function as$$Q^*(s,a) = R(s,a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s')$$
+    the deterministic greedy policy
     \begin{equation}\label{optimal_policy}
         \hat{\pi}(s) =\operatorname*{arg\,max}_{a \in A} Q^*(s,a)
     \end{equation}
@@ -224,11 +225,13 @@ For any  policy $\pi$, we can expand its value function by isolating the first a
     V^\pi(s) = \sum_{a \in A} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^\pi(s') \right].
 \end{equation}
 Since $V^\pi(s') \le V^*(s')$ for all $s' \in S$ by definition of $V^*$, and since a convex combination cannot exceed the maximum element, we obtain:
-\begin{align}
+\begin{align}\label{first_ineq_proof_1}
     V^\pi(s) &\le \sum_{a \in A} \pi(a \mid s) \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right] \\
     &\le \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].
 \end{align}
-Taking the maximum over all policies $\pi$ on the left-hand side yields the first inequality:
+Taking the maximum over all policies $\pi$ on the left-hand side 
+ (Equation \eqref{first_ineq_proof_1} holds for any $\pi$) 
+yields the first inequality:
 \begin{equation}\label{ineq_le}
     V^*(s) \le \max_{a \in A} \left[ R(s, a) + \gamma \sum_{s' \in S} \Prob(s' \mid s, a) V^*(s') \right].
 \end{equation}
@@ -436,7 +439,7 @@ We have to prove that Algorithm \ref{alg:fixed_point_iteration} converges to the
     \end{equation}
 \end{boxnotation}
 \begin{boxtheorem}{Iterative Policy Evaluation}{}
-    Let $\mathbf V_0$ be our starting guess for the value function $\mathbf V^\pi$, and\begin{equation}
+    Let $\mathbf V_0$ be any starting guess for the value function $\mathbf V^\pi$, and\begin{equation}
         \mathbf V_{t+1}=\mathcal B ( \mathbf V_t)=\mathbf r^\pi+\gamma P^\pi\mathbf V_t.
     \end{equation}
     For each single state $s\in S$ we have:\begin{equation}\label{iterative_policy_eval}
@@ -445,6 +448,9 @@ We have to prove that Algorithm \ref{alg:fixed_point_iteration} converges to the
     \end{equation}
 \end{boxtheorem}
 \noindent\textit{Proof}:
+We recall that:\begin{equation}
+     \|\mathbf V_0-\mathbf V^\pi\|_\infty=\max_s |V_0(s)-V^\pi(s)| .
+\end{equation}
 If Equation \eqref{iterative_policy_eval} holds, by applying $\mathcal B$ for a large number of steps $(t\rightarrow\infty)$, we would have:\begin{align}
     &\lim_{t\rightarrow\infty}|V_{t+1}(s)-V^\pi(s)|\le\lim_{t\rightarrow\infty}\gamma^{t+1}\|
         \mathbf V_0-\mathbf V^\pi\|_\infty\implies \lim_{t\rightarrow\infty} |V_{t+1}(s)-V^\pi(s)|=0\\ 
@@ -481,25 +487,26 @@ we can group $p(s'\mid s,\pi(s))$\begin{equation}
    -V^\pi(s')\big)\right|
 \end{equation}
 since $$|V_t(s')
-   -V^\pi(s')|\le\|V_t-V^\pi\|_\infty $$
+   -V^\pi(s')|\le\|\mathbf V_t-\mathbf  V^\pi\|_\infty $$
    we can proceed as follows:\begin{align}
     &\gamma\sum_{s'\in S}\left|p(s'\mid s,\pi(s))\big(V_t(s')
    -V^\pi(s')\big)\right|\\ 
-   \le&\gamma\sum_{s'\in S}p(s'\mid s,\pi(s))\|V_t-V^\pi\|_\infty
+   \le&\gamma\sum_{s'\in S}p(s'\mid s,\pi(s))\|\mathbf V_t-\mathbf  V^\pi\|_\infty
    \end{align}
-$\|V_t-V^\pi\|_\infty$ is constant hence we can move it out of the sum and get:\begin{align}
-    &\gamma\sum_{s'\in S}p(s'\mid s,\pi(s))\|V_t-V^\pi\|_\infty\\[1.5ex] &=
-    \gamma\|V_t-V^\pi\|_\infty\underbrace{\sum_{s'\in S}p(s'\mid s,\pi(s))}_{\text{sum up to 1}}=
-    \gamma\|V_t-V^\pi\|_\infty.
+$\|\mathbf V_t-\mathbf  V^\pi\|_\infty$ is constant hence we can move it out of the sum and get:\begin{align}
+    &\gamma\sum_{s'\in S}p(s'\mid s,\pi(s))\|\mathbf V_t-\mathbf  V^\pi\|_\infty\\[1.5ex] &=
+    \gamma\|\mathbf V_t-\mathbf  V^\pi\|_\infty\underbrace{\sum_{s'\in S}p(s'\mid s,\pi(s))}_{\text{sum up to 1}}=
+    \gamma\|\mathbf V_t-\mathbf  V^\pi\|_\infty.
 \end{align}
 We have obtained the following inequality\begin{equation}
-    |V_{t+1}(s)-V^\pi(s)|\le  \gamma\|V_t-V^\pi\|_\infty,\quad \forall s\in S
+    |V_{t+1}(s)-V^\pi(s)|\le  \gamma\|\mathbf V_t-\mathbf  V^\pi\|_\infty,\quad \forall s\in S
 \end{equation}
 since it holds for each $s$, we switch to the $L_\infty$ norm:\begin{equation}
-    \|V_{t+1}-V^\pi\|_\infty\le  \gamma\|V_t-V^\pi\|_\infty
+    \|\mathbf V_{t+1}-\mathbf  V^\pi\|_\infty\le  \gamma\|\mathbf V_t-\mathbf  V^\pi\|_\infty
 \end{equation}
 hence, by induction:\begin{equation}
-     \|V_{t+1}-V^\pi\|_\infty\le  \gamma\|V_t-V^\pi\|_\infty\le\dots\le\gamma^{t+1}\|V_0-V^\pi\|_\infty.
+     \|\mathbf V_{t+1}-\mathbf  V^\pi\|_\infty\le  \gamma\|\mathbf V_t-\mathbf  V^\pi\|_\infty
+     \le\dots\le\gamma^{t+1}\|\mathbf V_0-\mathbf V^\pi\|_\infty.
 \end{equation}
 \hfill$\blacksquare$\bigskip
 
@@ -524,7 +531,7 @@ we call this operator $\mathcal B^\star$ the \textbf{Bellman optimality operator
 \end{boxtheorem}
 \noindent\textit{Proof}: Fix a state $s\in S$. Using the property $\vert\max_a f(a)-\max_a g(a)\vert\le\max_a\vert f(a)-g(a)\vert$ we have:\begin{align}
 &|[\mathcal{B}^\star V_k](s) - [\mathcal{B}^\star V_j](s)|\\ =& \left| \max_{a} \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s')\right) - \max_{a} \left(r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s')\right) \right| \\[10pt]
-\le& \max_{a} \left| r(s,a) + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s') - r(s,a) - \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s') \right| \\[10pt]
+\le& \max_{a} \left| \sapText{r(s,a)} + \gamma \sum_{s'\in S} p(s' \mid s, a)V_k(s')  \sapText{- r(s,a)} - \gamma \sum_{s'\in S} p(s' \mid s, a)V_j(s') \right| \\[10pt]
 =& \gamma\max_{a} \left| \sum_{s'\in S} p(s' \mid s, a)\big(V_k(s') - V_j(s')\big) \right| \\[10pt]
 \le& \gamma\max_{a} \sum_{s'\in S} p(s' \mid s, a)\,|V_k(s') - V_j(s')| \\[10pt]
 \le& \gamma\max_{a} \|V_k - V_j\|_\infty\sum_{s'\in S} p(s' \mid s, a) \\[10pt]
@@ -543,7 +550,7 @@ Since this holds for every $s\in S$, taking the maximum over $s$ on the left-han
     \item Also applying iteratively $\mathcal B^\star$ brings any value function $V$ to a fixed point, we have to find what is that fixed point value function.
 \end{itemize}
 \begin{boxtheorem}{Fixed Point of $\mathcal B^\star$}{}
-    The fixed point of the Bellman optimality operator $\mathcal B^\star$ is the value function of the optimal policy $V^*$.
+    The fixed point of the Bellman optimality operator $\mathcal B^\star$ is the value function of the optimal policy, denoted $V^*$.
 \end{boxtheorem}
 \noindent\textit{Proof}: By Equation \eqref{BellmanEquation}, $V^*$ satisfies $\mathcal B^\star V^*=V^*$, hence it is a fixed point of $\mathcal B^\star$. Since $\mathcal B^\star$ is a contraction mapping on the complete space $\R^m$, by the Banach theorem this fixed point is unique (this is also the content of the uniqueness theorem above).\hfill$\blacksquare$\bigskip
 

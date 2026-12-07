@@ -20,7 +20,7 @@ This method requires iterating over all the states and knowing the model, so it 
 \begin{equation}
     \boxed{Q(s,a)\simeq \hat Q(s,a;\mathbf w)}
 \end{equation}
-$\hat Q$ is a parametrized function defined by the vector of weights $\mathbf w$; $\hat Q$ can be a linear regressor as well as a neural network. The methods that we will see explore the environment and dynamically update the weights $\mathbf w$ of the approximate function; since the policy is chosen to be greedy with respect to $\hat Q$, updating the weights means updating the policy. There are two main categories of methods that work in a model-free setting: Monte-Carlo methods and Temporal Difference methods.
+$\hat Q$ is a parametrized function defined by the vector $\mathbf w$ of parameters called \textit{weights}; $\hat Q$ can be a linear regressor as well as a neural network. The methods that we will see explore the environment and dynamically update the weights $\mathbf w$ of the approximate function; since the policy is chosen to be greedy with respect to $\hat Q$, updating the weights means updating the policy. There are two main categories of methods that work in a model-free setting: Monte-Carlo methods and Temporal Difference methods.
 \begin{boxobservation}{About the State Space}{}
     Both methods also work with a discrete state space; in such a case the approximation of the action-value function is simply a table that associates a value to each state-action pair. We will see how these methods work with both discrete and uncountable state spaces.
 \end{boxobservation}
@@ -245,7 +245,7 @@ in case we are estimating the state-action value function, the target $y$ must u
     \hat{Q}(s_t, a_t) \leftarrow \hat{Q}(s_t, a_t) + \alpha \left( y - \hat{Q}(s_t, a_t) \right).
 \end{equation}
 \begin{algorithm}[H]
-\caption{$n$-step TD for estimating $\hat V \approx v_\pi$}\label{alg:nstepTD}
+\caption{$n$-step TD for estimating $\hat V$}\label{alg:nstepTD}
 \begin{algorithmic}[1]
     \Require a policy $\pi$, step size $\alpha \in (0, 1]$, a positive integer $n$, discount factor $\gamma \in [0, 1]$
     \State initialize $\hat V(s)$ for each state arbitrarily. Let $\hat V(s^*)=0$ if $s^*$ is a terminal state.
@@ -280,7 +280,7 @@ How should we choose $n$? In practice, it is observed that intermediate values f
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.35\textwidth]{images/nstepboot.png}
-    \caption{RMS over 19 states for different values of $n$.}
+    \caption{RMS error over 19 states for different values of $n$.}
     \label{nstepboot}
 \end{figure}
 On the vertical axis there is the root mean square error over 19 states between the real value function and the estimation through the n-step bootstrapping, on the horizontal axis different values for $\alpha$, each curve represents a different value for $n$. Notice how the best results are obtained with $n=2$, $n=4$ and $n=8$.

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!DOCTYPE ipe SYSTEM "ipe.dtd">
 <ipe version="70218" creator="Ipe 7.2.28">
-<info created="D:20260917121521" modified="D:20260917121608"/>
+<info created="D:20260917121521" modified="D:20261207162144"/>
 <ipestyle name="basic">
 <symbol name="arrow/arc(spx)">
 <path stroke="sym-stroke" fill="sym-stroke" pen="sym-pen">
@@ -339,27 +339,27 @@ h
 288 728 l
 h
 </path>
-<path stroke="black" arrow="normal/normal">
+<path stroke="black" arrow="linear/small">
 288 736 m
 320 736 l
 320 704 l
 304 704 l
 </path>
-<path stroke="black" arrow="normal/normal">
+<path stroke="black" arrow="linear/small">
 240 708 m
 224 708 l
 </path>
-<path stroke="black" arrow="normal/normal">
+<path stroke="black" arrow="linear/small">
 240 700 m
 224 700 l
 </path>
-<path stroke="black" arrow="normal/normal">
+<path stroke="black" arrow="linear/small">
 224 708 m
 216 708 l
 216 732 l
 256 732 l
 </path>
-<path stroke="black" arrow="normal/normal">
+<path stroke="black" arrow="linear/small">
 224 700 m
 208 700 l
 208 740 l
