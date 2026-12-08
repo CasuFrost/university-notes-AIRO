@@ -315,7 +315,7 @@ Before explaining how this is done we introduce the \textbf{Eligibility Traces},
     \end{cases}.
    \end{equation}
    Can be rewritten using the indicator function:\begin{equation}
-     E_t(s)=\gamma\lambda E_{t-1}(s)+I(s=s_t)
+     E_t(s)=\gamma\lambda E_{t-1}(s)+\mathbb 1(s=s_t)
    \end{equation}
 \end{boxdefinition}
 The eligibility trace of all states decays exponentially over time with the factor $\gamma\lambda$, except for the currently visited state, which is incremented by 1. 
@@ -333,7 +333,7 @@ The eligibility traces takes into account both the \textbf{recency} and \textbf{
     \caption{The graph above shows the visits over time to the state, the graph below the evolution over time of its eligibility trace.}
 \end{figure}
 \noindent At the beginning, all the states are initialized as $E_{-1}(s)=0$.\begin{itemize}
-    \item If $\lambda=0$ the decay term $\gamma\lambda E_{t-1}(s)$ vanishes completely. Only the indicator function $I(s_t = s)$ remains. Since the eligibility trace is non-zero (and equal to $1$) only for the current state $s_t$, the global update of $TD(\lambda)$ only modifies $\hat V(s_t)$, the method reduced to the classical $TD(0)$.
+    \item If $\lambda=0$ the decay term $\gamma\lambda E_{t-1}(s)$ vanishes completely. Only the indicator function $\mathbb 1(s_t = s)$ remains. Since the eligibility trace is non-zero (and equal to $1$) only for the current state $s_t$, the global update of $TD(\lambda)$ only modifies $\hat V(s_t)$, the method reduced to the classical $TD(0)$.
     \item If $\lambda=1$ and $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the sum of discounted TD errors equals the Monte-Carlo error:
     \begin{align}
 &\sum_{i=t}^{k-1} \gamma^{i-t} \delta_i = \delta_t + \gamma\delta_{t+1} + \gamma^2\delta_{t+2} + \dots + \gamma^{k-1-t}\delta_{k-1} \nonumber \\
@@ -346,19 +346,19 @@ The backward-view of the $n$-step bootstrapping can be used in practice instead 
 \begin{boxtheorem}{Forward and Backward View Equivalence}{}
     For any state $s$, when $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the total sum of corrections calculated over an entire episode (from $t=0$ to $k-1$) is identical in the two methods (for online updates, the equivalence holds approximately for small $\alpha$): 
     \begin{equation}
-    \sum_{t=0}^{k-1} \alpha \delta_t E_t(s) = \sum_{t=0}^{k-1} \alpha \big(G_t^\lambda - \hat V(s_t)\big) I(s_t = s)\end{equation}\begin{itemize}
+    \sum_{t=0}^{k-1} \alpha \delta_t E_t(s) = \sum_{t=0}^{k-1} \alpha \big(G_t^\lambda - \hat V(s_t)\big) \mathbb 1(s_t = s)\end{equation}\begin{itemize}
         \item left member: At each step $t$, the local TD error $\delta_t$ is multiplied by the eligibility trace $E_t(s)$ and accumulated.
-        \item right member: Every time the state $s$ is visited (condition verified by the indicator function $I(s_t = s)$), the difference between the theoretical return $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
+        \item right member: Every time the state $s$ is visited (condition verified by the indicator function $\mathbb 1(s_t = s)$), the difference between the theoretical return $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
     \end{itemize}
 \end{boxtheorem}
 \noindent\textit{Proof}:\begin{align}
-&\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) I(s_t = s)\\ 
-=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right) + \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
-=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \sum_{m=t}^{t+n-1} \gamma^{m-t} \delta_m + \lambda^{k-t-1} \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \right] \\
-=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ (1 - \lambda) \sum_{n=m-t+1}^{k-t-1} \lambda^{n-1} + \lambda^{k-t-1} \right] \\
-=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ \left( \lambda^{m-t} - \lambda^{k-t-1} \right) + \lambda^{k-t-1} \right] \\
-=\alpha & \sum_{t=0}^{k-1} I(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m 
-= \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} I(s_t = s) \\
+&\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) \mathbb 1(s_t = s)\\ 
+=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right) + \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
+=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \sum_{m=t}^{t+n-1} \gamma^{m-t} \delta_m + \lambda^{k-t-1} \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \right] \\
+=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ (1 - \lambda) \sum_{n=m-t+1}^{k-t-1} \lambda^{n-1} + \lambda^{k-t-1} \right] \\
+=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ \left( \lambda^{m-t} - \lambda^{k-t-1} \right) + \lambda^{k-t-1} \right] \\
+=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m 
+= \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} \mathbb 1(s_t = s) \\
 =\alpha & \sum_{m=0}^{k-1} \delta_m E_m(s) 
 = \sum_{t=0}^{k-1} \alpha \delta_t E_t(s)
 \end{align}
@@ -372,10 +372,10 @@ The backward-view of the $n$-step bootstrapping can be used in practice instead 
     \ForAll{episodes}
     \State initialize $E(s,a)=0$ for each state-action pair
     \State choose an initial state $s$
-    \State select an action $a$ for $s$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \State select an action $a$ for $s$ using the policy derived from the current $\hat Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
     \While{$s$ is not a terminal state}
     \State perform $a$ on $s$ and observe $r=R(s,a)$ and the next state $s'$
-    \State choose the next action $a'$ for $s'$ using the policy derived from the current $Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
+    \State choose the next action $a'$ for $s'$ using the policy derived from the current $\hat Q$ \quad\greenText{(e.g. $\epsilon$-greedy)}
     \State $\delta \leftarrow r + \gamma \hat{Q}(s',a') - \hat{Q}(s,a)$
     \State $E(s,a) \leftarrow E(s,a) + 1$
     \ForAll{state-action pairs $(\tilde{s},\tilde{a})$}
@@ -633,7 +633,7 @@ Now consider the \textbf{temporal difference} method, in the specific case where
 \end{equation}
 This drastically reduces the variance compared to Monte Carlo, because in each update only one probability ratio occurs instead of a product of dozens of factors. What if we are approximating the state-action value $Q$? In such a case, \textbf{we don't need} to multiply by $\rho_t$:\begin{itemize}
     \item $V$-function: The expression for $V^\pi(s)$ is\begin{equation}
-        V^\pi(s) = \mathbb{E}_{a_t \sim \pi(\cdot \mid s),\; s_{t+1} \sim P(\cdot \mid s, a_t)} \Big[ r_{t+1} + \gamma V^\pi(s_{t+1}) \Big].
+        V^\pi(s) = \mathbb{E}_{a_t \sim \pi(\cdot \mid s),\; s_{t+1} \sim p(\cdot \mid s, a_t)} \Big[ r_{t+1} + \gamma V^\pi(s_{t+1}) \Big].
     \end{equation}
     Here, the expected value averages over two things:\begin{enumerate}
         \item which action $a_t$ is chosen by the policy $\pi$,
@@ -641,9 +641,9 @@ This drastically reduces the variance compared to Monte Carlo, because in each u
     \end{enumerate}
     If the action $a_t$ is chosen by the behavior policy $\mu$ instead of $\pi$, the average over $a_t$ is distorted. To correct it, you have to multiply by $\rho_t = \frac{\pi(a_t \mid s_t)}{\mu(a_t \mid s_t)}$.
     \item $Q$-function: Here,\begin{equation}
-        Q^*(s, a) = \mathbb{E}_{s_{t+1} \sim P(\cdot \mid s, a)} \Big[ r_{t+1} + \gamma \max_{a'} Q^*(s_{t+1}, a') \Big],
+        Q^*(s, a) = \mathbb{E}_{s_{t+1} \sim p(\cdot \mid s, a)} \Big[ r_{t+1} + \gamma \max_{a'} Q^*(s_{t+1}, a') \Big],
     \end{equation}
-    $a_t$ is no longer there, because $a$ is already a fixed argument of the function. Once the state $s$ and the action $a$ have been fixed, the only random thing that remains in the step $(s, a) \to (r_{t+1}, s_{t+1})$ is the dynamics of the environment $P$, which is identical whether it was $\pi$ or $\mu$ that pressed the button.
+    $a_t$ is no longer there, because $a$ is already a fixed argument of the function. Once the state $s$ and the action $a$ have been fixed, the only random thing that remains in the step $(s, a) \to (r_{t+1}, s_{t+1})$ is the dynamics of the environment $p$, which is identical whether it was $\pi$ or $\mu$ that pressed the button.
 \end{itemize}
 \subsection{Replay Buffer}
 In off-policy it is possible to save the past transitions $(s_t, a_t, r_{t+1}, s_{t+1})$ in a memory (the replay buffer) and extract random mini-batches during training. In Deep RL (as in DQN), Experience Replay is fundamental not only to save interactions with the environment, but also to break the temporal correlation between consecutive samples, stabilizing the training of neural networks.
@@ -737,12 +737,12 @@ In formal terms, the expected value of the maximum is greater than or equal to t
 The problem arises from the fact that the same estimate (based on the same samples) is used both to choose which is the best action ($\arg\max_a \hat{Q}$) and to evaluate its value. To eliminate this bias, the two operations are decoupled by maintaining two independent estimates, $\hat Q_1$ and $\hat Q_2$, trained on different subsets of the experience:\begin{itemize}
     \item \textbf{Action selection}: We use the first estimate $\hat Q_1$ to select the action: $a^* = \arg\max_a\hat Q_1(s', a)$.
     \item \textbf{Action evaluation}: We use the second estimate $\hat{Q}_2$ to evaluate that action in the target: \begin{equation}
-        y=r+\gamma \hat{Q}_2(s',\arg\max_a\hat{Q}_1(s', a)).
+        y=r+\gamma \hat{Q}_2(s',\underbrace{\arg\max_a\hat{Q}_1(s', a)}_{a^*}).
     \end{equation}
      Since $\hat Q_2$ has statistical errors independent of $\hat Q_1$, on average it will not overestimate the value of $a^*$: \[\VA[\hat Q_2(s', a^*) \mid a^*] = Q^*(s', a^*).\]
      \item At each step (or episode), only one of the two estimates is randomly updated (with probability $50\%$), exchanging the roles of $\hat Q_1$ and $\hat Q_2$.
 \end{itemize}
-This method is called \textbf{Double Q-Learning}, and it is described in detail in Algorithm \ref{alg:DQL}.
+This method is called \textbf{Double Q-Learning}, and for tabular approximations of $Q$ is described in detail in Algorithm \ref{alg:DQL}.
 \begin{algorithm}[H]
 \caption{Double Q-Learning}\label{alg:DQL}
 \begin{algorithmic}[1]
