@@ -1,13 +1,133 @@
 \chapter*{Appendix}
+\section{Differential Forms}
 Let $U$ be an open set of $\R^n$, and $\mathbf p\in U$ an arbitrary point. The \textbf{tangent space} of $U$ on $\mathbf p$ is denoted $T_{\mathbf p}U$, is the set of all the \textit{displacement vectors} applied in $\mathbf p$. Is a vector space of dimension $n$, with its canonical basis being:\begin{equation}
     \{\mathbf e_1, \mathbf e_2,\dots,\mathbf e_n\}
 \end{equation}
-where $\mathbf e_i$ is the versor with 1 in the $i$-th entry. Any $\mathbf v\in T_{\mathbf p}U$ is written as\begin{equation}
+where $\mathbf e_i$ is the versor with 1 in the $i$-th entry. Any $\mathbf v\in T_{\mathbf p}U$ is written as\begin{equation}\label{vector_def}
     \mathbf v=\sum_{i=1}^nv_i\mathbf e_i 
 \end{equation}
-with $v_1,\dots,v_n$ being real numbers. Let $\alpha:T_{\mathbf p}U\rightarrow\R$ being a \textit{linear function} defined on the tangent space, any linear function can be written as:\begin{equation}
+with $v_1,\dots,v_n$ being real numbers. This description holds only in a Euclidean domain. Let $\alpha:T_{\mathbf p}U\rightarrow\R$ being a \textit{linear function} defined on the tangent space, any linear function can be written as:\begin{equation}
     \alpha(\mathbf v)=\mathbf w^\top\mathbf v 
 \end{equation}
 with $\mathbf w\in T_{\mathbf p}U$. We define the \textbf{cotangent space} $T^*_{\mathbf p}U$ as the set of all the linear functions on $T_{\mathbf p}U$:\begin{equation}
     T^*_{\mathbf p}U=\{\alpha \ : \ \alpha:T_{\mathbf p}U\rightarrow\R\}.
 \end{equation}
+The elements $\alpha\in T_{\mathbf p}U$ are called \textbf{covectors}. We want to define a particular class of covectors, let $1\le i\le n$, the covector:\begin{equation}
+    dx_i:T_{\mathbf p}U\rightarrow\R 
+\end{equation}
+is a particular linear function that maps a vector $\mathbf v$ to its $i$-th component:\begin{equation}
+    dx_i(\mathbf v)=v_i.
+\end{equation}
+These $n$ covectors $dx_1,\dots,dx_n$ are called \textbf{basis covectors}. Any covector can be multiplied by a scalar\begin{equation}
+    a\in \R, \quad a\alpha\in T^*_{\mathbf p}U
+\end{equation}
+for the basis covectors:\begin{equation}
+     adx_i(\mathbf v)=av_i.
+\end{equation}
+\begin{boxdefinition}{1-Form}{}
+    Let $F_1,\dots,F_n$ being $n$ scalar fields on $\R^n$,
+    a \textbf{differential form} of dimension 1, also called \textbf{1-Form}, is the following linear combination of basis covectors:\begin{equation}
+        \omega=\sum_{i=1}^n F_idx_i 
+    \end{equation}
+    Evaluated in a point $\mathbf p\in U$ provides the following covector:\begin{equation}
+         \omega(\mathbf p):= \omega_{\mathbf p}=\sum_{i=1}^n F_i(\mathbf p)dx_i.
+    \end{equation}
+\end{boxdefinition}
+\noindent For example, given $\mathbf v$ defined in Equation \eqref{vector_def}, we have:\begin{equation}
+    \omega_{\mathbf p}(\mathbf v)=\sum_{i=1}^n F_i(\mathbf p)dx_i(\mathbf v)=\sum_{i=1}^n F_i(\mathbf p)v_i.
+\end{equation}
+\begin{boxdefinition}{}{}
+    Let ${\boldsymbol{\gamma}}:[a,b]\rightarrow\R^n$ be a parametrized curve of class $C^1$, and let $\omega$ be a 1-form. The integral of $\omega$ over ${\boldsymbol{\gamma}}$ is defined as:\begin{equation}
+        \int_{\boldsymbol{\gamma}}\omega=\int_a^b\omega_{{\boldsymbol{\gamma}}(t)}({\boldsymbol{\gamma}}'(t))dt.
+    \end{equation}
+\end{boxdefinition}
+\noindent\textbf{Example}: In $\R^2$, let\begin{equation}
+    \boldsymbol{\gamma}(t)=\begin{pmatrix}
+        \cos t\\ 
+        \sin t
+    \end{pmatrix},\quad t\in [0,\nicefrac{\pi}{4}]
+\end{equation}
+and \begin{equation}
+    \omega=4x_1\,dx_1+2\,dx_2 
+\end{equation}
+so\begin{equation}
+    \int_{\boldsymbol{\gamma}}\omega=\int_0^{\nicefrac{\pi}{4}}
+    (-4\,\cos t\, \sin t+2\,\cos t)\,dt=\sqrt{2}-1.
+\end{equation}
+In a Euclidean space, integrating a 1-form over a curve is equivalent to computing the line integral of a vector field. 1-form are quantities meant to be integrated on a curve.
+\begin{boxdefinition}{Wedge Product}{}
+    Let $\alpha,\beta$ being two covectors. The \textbf{wedge product} (also called \textbf{outer product}), denoted $\alpha\wedge\beta$,
+     is a \textit{bilinear application}, 
+     that assign to each pair of vectors $\mathbf u,\mathbf v$ a real number, is defined as follows:
+     \begin{equation}
+        (\alpha \wedge \beta)(\mathbf{u}, \mathbf{v}) = \alpha(\mathbf{u})\beta(\mathbf{v}) - \alpha(\mathbf{v})\beta(\mathbf{u}) = \det \begin{pmatrix} \alpha(\mathbf{u}) & \alpha(\mathbf{v}) \\ \beta(\mathbf{u}) & \beta(\mathbf{v}) \end{pmatrix}.
+    \end{equation}
+\end{boxdefinition}
+\noindent The wedge product has some interesting properties, as the \textit{graded commutativity}:$$\alpha \wedge \beta = -(\beta \wedge \alpha)$$
+or the \textit{nilpotency}: $$\alpha \wedge \alpha = 0.$$
+These bilinear applications are also called covariant bivectors, as there are basis covectors, there are also basis covariant bivectors, constructed between the wedge product between two covectors:\begin{equation}
+    (dx_i\wedge dx_j)
+\end{equation}
+by recalling that $dx_i(\mathbf v)=v_i$:\begin{equation}
+    (dx_i\wedge dx_j)(\mathbf u,\mathbf v)=u_iv_j-v_iu_j.
+\end{equation}
+These basis covariant bivector, given the two vectors $\mathbf u,\mathbf v$, computes the \textit{oriented area} of the parallelogram formed by the projections of $\mathbf{u}$ and $\mathbf{v}$ on the coordinate plane $(x_i, x_j)$.
+\begin{boxdefinition}{2-Form}{}
+    Let $F_{i,j}$ for $1\le i,j\le n$ being $n^2$ scalar fields on $U\subseteq\R^n$, a \textbf{2-form} is the following linear combination of basis covariant bivectors:\begin{equation}
+       \omega = \sum_{i=1}^n \sum_{j=1}^n F_{i,j}(dx_i\wedge dx_j).
+    \end{equation}
+\end{boxdefinition}
+\noindent An \textbf{example} of 2-form in $\R^3$is:\begin{equation}
+    \omega = 2x_1(dx_1\wedge dx_2)+ 4 (dx_1\wedge dx_3) + \exp(x_1+x_3)(dx_3\wedge dx_3).
+\end{equation}
+\begin{boxdefinition}{Exterior Derivative of a Scalar Function}{}
+    Let $f:U\rightarrow\R$ be a differentiable scalar field, such that for each variable $x_i$ the partial derivative $\frac{\partial f}{\partial x_i}$ is defined everywhere in $U$. The \textbf{exterior derivative} of $f$, denoted $df$ is the following 1-form:\begin{equation}
+        df=\sum_{i=1}^{n}\frac{\partial f}{\partial x_i}dx_i.
+    \end{equation}
+\end{boxdefinition}
+\begin{boxdefinition}{Exact 1-Form}{}
+    A 1-form $\omega$  is said to be \textbf{exact} if there exists a differentiable scalar field $f:U\rightarrow\R$ such that:\begin{equation}
+        \omega=df.
+    \end{equation}
+\end{boxdefinition}
+\subsection{Geometry of the Unicycle}
+The configuration space of the unicycle model is $\mathcal C=\R^2\times S(2)$, this is a manifold, at each configuration $\q\in \mathcal C$ is defined the tangent space $T_\q\mathcal C$. The velocities $\dq$ are vectors in $T_\q\mathcal C$, we know that not all the velocities are instantaneously achievable. By denoting $x,y,\theta$ the coordinates of $\q$, any differential form in $\mathcal C$ is written as\begin{equation}
+   \omega(\q)= \omega_\q = f_1(\q)\,dx+f_2(\q)\,dy+f_3(\q)\,d\theta
+\end{equation}
+Consider the following differentiable form:
+\begin{equation}
+   \omega= \sin\theta\,dx-\cos\theta\,dy.
+\end{equation}
+Evaluated in a point $\q_0$, becomes a linear map from $T_\q\mathcal C$ to $\R$:
+\begin{equation}
+   \omega_{\q_0}= \sin\theta_0\,dx-\cos\theta_0\,dy.
+\end{equation}
+any $\dq=(\dot x \ \dot y \ \dot \theta)^\top\in T_\q\mathcal C$ is mapped as follows:\begin{equation}
+    \sin\theta_0\,\dot x-\cos\theta_0\,\dot y.
+\end{equation}
+$\omega_{\q_0}$ is a linear application, it has a null space, the admissible velocities in a fixed point $\q_0$ are the one that lies in the null space of $\omega_{\mathbf q_0}$:
+\begin{equation}
+    \sin\theta_0\,\dot x-\cos\theta_0\,\dot y=0.
+\end{equation}
+\textbf{Any holonomic constraint is a 1-form}, and the admissible velocities (that are vectors in the tangent space) are the one lying in the null space of such form.
+\begin{boxobservation}{}{}
+    A constraint $\omega$ is holonomic if it is not exact:\begin{equation}
+        \nexists f \  : \ \omega=df.
+    \end{equation}
+\end{boxobservation}
+\begin{boxdefinition}{Exterior Derivative of a 1-form}{}
+    Consider the 1-form:\begin{equation}
+        \omega=\sum_{i=1}^n F_idx_i 
+    \end{equation}
+    the exterior derivative of $\omega$ is the following 2-form:\begin{equation}
+        d\omega=\sum_{i=1}^{n} dF_u\wedge dx_i
+    \end{equation}
+    explicitly:\begin{equation}
+        d\omega = \sum_{i=1}^n \sum_{j=1}^n \frac{\partial F_i}{\partial x_j} \, (dx_j \wedge dx_i).
+    \end{equation}
+\end{boxdefinition}
+\begin{boxtheorem}{Frobenius Theorem for 1-Forms}{}
+    The 1-form $\omega$ is exact if and only if:\begin{equation}
+        \omega\wedge d\omega=0.
+    \end{equation}
+\end{boxtheorem}

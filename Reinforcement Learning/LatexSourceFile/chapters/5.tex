@@ -63,7 +63,11 @@ how we define more specifically this difference? It is very hard to compute it f
         \VA_{s_1\sim f(\cdot\mid s_0,a_0)} V^\pi(s_1)
      \right]
 \end{equation}
-we add and subtract a mixed term:\begin{align}
+we add and subtract the mixed term 
+$
+\blueText{\VA_{s_1\sim f(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)}
+$
+:\begin{align}
     &{\gamma\VA_{a_0\sim\pi(\cdot\mid s_0)}}\left[
         \VA_{s_1\sim\hat f_\btheta(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)-
         \VA_{s_1\sim f(\cdot\mid s_0,a_0)} V^\pi(s_1)

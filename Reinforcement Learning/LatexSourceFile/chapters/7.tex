@@ -1,7 +1,7 @@
 \chapter{Imitation Learning}\label{chap:IL}
 Until now we always assumed that the reward function $r(s,a)$ of the MDP is given. In many real problems, however, \textit{designing a reward is hard}: a poorly specified reward can be exploited by the agent in ways that were never intended, while the desired behavior (driving ``well'', handling an object ``gently'') is easy to show but difficult to write down as a formula. So the question of this chapter is: given an MDP, what happens if we cannot get access to a reward?
 
-One possible answer is to \textbf{learn by imitation of an expert}. For simplicity we assume that the expert is a (nearly) optimal policy $\pi^\star$. The general scheme is:
+One possible answer is to \textbf{learn by imitation of an expert}. For simplicity we assume that the expert is a (nearly) optimal policy $\pi^*$. The general scheme is:
 \begin{enumerate}
     \item \textbf{collect expert demonstrations}, i.e., a dataset of states visited by the expert together with the actions it performed;
     \item \textbf{use a machine learning algorithm} to learn a map from states to actions (a regression or a classification problem, with a loss that can be the negative log-likelihood or the squared error);
@@ -12,25 +12,25 @@ In the second part of the chapter we will see what can be done when the expert p
 \section{Behavior Cloning}
 \textbf{Behavior cloning} (BC) is the simplest form of imitation learning: it reduces the problem to \textit{supervised learning}. We collect a dataset of expert transitions
 \begin{equation}
-    \mathcal D=\{(s_i,a_i^\star)\}_{i=1}^{N},\qquad s_i\sim d_\mu^{\pi^\star},\quad a_i^\star\sim\pi^\star(\cdot\mid s_i),
+    \mathcal D=\{(s_i,a_i^*)\}_{i=1}^{N},\qquad s_i\sim d_\mu^{\pi^*},\quad a_i^*\sim\pi^*(\cdot\mid s_i),
 \end{equation}
 where the states are distributed according to the state distribution induced by the expert. We then look for the parameters of a policy $\pit$ that best reproduce the expert actions:
 \begin{equation}
-    \btheta^{BC}=\arg\min_{\btheta}\ \frac{1}{N}\sum_{i=1}^{N}\ell\big(\pit(\cdot\mid s_i),a_i^\star\big).
+    \btheta^{BC}=\arg\min_{\btheta}\ \frac{1}{N}\sum_{i=1}^{N}\ell\big(\pit(\cdot\mid s_i),a_i^*\big).
 \end{equation}
 The loss $\ell$ is chosen according to the type of policy:
 \begin{itemize}
-    \item for a \textit{stochastic} policy (discrete actions, or Gaussian policy), the \textbf{negative log-likelihood} $\ell=-\ln\pit(a_i^\star\mid s_i)$, which is the maximum-likelihood estimate of the expert's conditional distribution;
-    \item for a \textit{deterministic} policy $a=\mu_\btheta(s)$ with continuous actions, the \textbf{squared error} $\ell=\|\mu_\btheta(s_i)-a_i^\star\|^2$.
+    \item for a \textit{stochastic} policy (discrete actions, or Gaussian policy), the \textbf{negative log-likelihood} $\ell=-\ln\pit(a_i^*\mid s_i)$, which is the maximum-likelihood estimate of the expert's conditional distribution;
+    \item for a \textit{deterministic} policy $a=\mu_\btheta(s)$ with continuous actions, the \textbf{squared error} $\ell=\|\mu_\btheta(s_i)-a_i^*\|^2$.
 \end{itemize}
 In the example of a self-driving car, $\mathbf X$ is the set of images from the camera, $\mathbf Y$ the steering commands given by the expert, and the learned policy is the map from the image (state) to the steering direction (control).
 
 \subsection{Issues of Behavior Cloning}
 Behavior cloning is easy to implement and uses all the tools of supervised learning, but it has a fundamental issue. Assume that the rewards are in $[0,1]$.
 \begin{boxtheorem}{Behavior Cloning Guarantee}{BC_teo}
-    Let $\epsilon$ be the (expected) prediction error of the learned policy $\hat\pi$ on the expert state distribution $d_\mu^{\pi^\star}$. Behavior cloning, with probability $1-\delta$ (over the sampling of the dataset), returns a policy $\hat\pi$ such that
+    Let $\epsilon$ be the (expected) prediction error of the learned policy $\hat\pi$ on the expert state distribution $d_\mu^{\pi^*}$. Behavior cloning, with probability $1-\delta$ (over the sampling of the dataset), returns a policy $\hat\pi$ such that
     \begin{equation}
-        V^{\pi^\star}-V^{\hat\pi}\le\frac{2}{(1-\gamma)^2}\,\epsilon.
+        V^{\pi^*}-V^{\hat\pi}\le\frac{2}{(1-\gamma)^2}\,\epsilon.
     \end{equation}
 \end{boxtheorem}
 The bound is \textbf{quadratic} in the effective horizon $\frac{1}{1-\gamma}$. This is worse than what we would expect from a ``statistical'' error alone (an error $\epsilon$ at every step would cost $\epsilon$ per step, hence a loss linear in the horizon $\frac{\epsilon}{1-\gamma}$). \textit{Why?}
@@ -39,13 +39,13 @@ A proof can be obtained using the \textit{performance difference lemma}, which s
 \begin{equation}
     V^{\pi'}(s_0)-V^{\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi'},\,a\sim\pi'(\cdot\mid s)}\left[A^{\pi}(s,a)\right].
 \end{equation}
-Choosing $\pi'=\pi^\star$ and $\pi=\hat\pi$ we get
+Choosing $\pi'=\pi^*$ and $\pi=\hat\pi$ we get
 \begin{equation}
-    V^{\pi^\star}(s_0)-V^{\hat\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi^\star}}\left[\VA_{a\sim\pi^\star(\cdot\mid s)}A^{\hat\pi}(s,a)\right].
+    V^{\pi^*}(s_0)-V^{\hat\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi^*}}\left[\VA_{a\sim\pi^*(\cdot\mid s)}A^{\hat\pi}(s,a)\right].
 \end{equation}
-The state distribution is the one of the expert, which is exactly the one on which the error $\epsilon$ is controlled. The inner expectation is zero if $\hat\pi$ and $\pi^\star$ agree in $s$, and in general it is bounded by (a constant times) the difference between the two policies in $s$ multiplied by the range of the advantage, $|A^{\hat\pi}|\le\frac{1}{1-\gamma}$. So one factor $\frac{1}{1-\gamma}$ comes from the lemma, one from the range of the advantage: this gives the quadratic dependence.
+The state distribution is the one of the expert, which is exactly the one on which the error $\epsilon$ is controlled. The inner expectation is zero if $\hat\pi$ and $\pi^*$ agree in $s$, and in general it is bounded by (a constant times) the difference between the two policies in $s$ multiplied by the range of the advantage, $|A^{\hat\pi}|\le\frac{1}{1-\gamma}$. So one factor $\frac{1}{1-\gamma}$ comes from the lemma, one from the range of the advantage: this gives the quadratic dependence.
 
-The intuitive reason is the following: \textbf{predictions affect future inputs}, inducing a \textit{distribution shift}. The learner is trained on states $s\sim d_\mu^{\pi^\star}$ (i.i.d. supervised learning), but it is \textit{tested} on the states $s\sim d_\mu^{\hat\pi}$ generated by its own actions. Once we make a mistake, we end up in a state that is not in the training data (the expert never made that mistake, so it never showed how to recover from it); there the policy is likely to make another mistake, and the errors compound over time, each one potentially costing up to $\frac{1}{1-\gamma}$ in the remaining horizon.
+The intuitive reason is the following: \textbf{predictions affect future inputs}, inducing a \textit{distribution shift}. The learner is trained on states $s\sim d_\mu^{\pi^*}$ (i.i.d. supervised learning), but it is \textit{tested} on the states $s\sim d_\mu^{\hat\pi}$ generated by its own actions. Once we make a mistake, we end up in a state that is not in the training data (the expert never made that mistake, so it never showed how to recover from it); there the policy is likely to make another mistake, and the errors compound over time, each one potentially costing up to $\frac{1}{1-\gamma}$ in the remaining horizon.
 
 \section{Interactive Imitation Learning: DAgger}
 Can we alleviate the distribution shift? Yes, by setting up an \textbf{interactive} process where we continuously query the expert: instead of collecting data only where the expert goes, we use interaction \textit{to collect data where the learned policy goes}, and we ask the expert what it would have done in those states. The expert only has to \textit{label} the states visited by the learner, not to demonstrate a whole trajectory.
@@ -54,10 +54,10 @@ The best-known algorithm is \textbf{DAgger} (\textit{Dataset Aggregation}), desc
 \begin{algorithm}[H]
 \caption{DAgger (Dataset Aggregation)}\label{alg:DAgger}
 \begin{algorithmic}[1]
-    \State Collect expert data $\mathcal D_0=\{(s,\pi^\star(s))\}$ and train $\pi_{0}$ by behavior cloning
+    \State Collect expert data $\mathcal D_0=\{(s,\pi^*(s))\}$ and train $\pi_{0}$ by behavior cloning
     \For{$n=1,2,\dots,N$}
         \State Execute $\pi_{n-1}$ in the environment and record the visited states $\{s\}$
-        \State \textbf{Query the expert} on these states: $\mathcal D_n^{\text{new}}=\{(s,\pi^\star(s))\}$
+        \State \textbf{Query the expert} on these states: $\mathcal D_n^{\text{new}}=\{(s,\pi^*(s))\}$
         \State Aggregate: $\mathcal D_n=\mathcal D_{n-1}\cup\mathcal D_n^{\text{new}}$
         \State Train $\pi_n$ on $\mathcal D_n$ (supervised learning)
     \EndFor
@@ -93,7 +93,7 @@ Behavior cloning copies the actions of the expert but does not understand \texti
 
 We make two assumptions:
 \begin{itemize}
-    \item the \textbf{transition function is known}, and we have a dataset $\mathcal D=\{(s_i^\star,a_i^\star)\}_{i=1}^N$ of expert state-action pairs;
+    \item the \textbf{transition function is known}, and we have a dataset $\mathcal D=\{(s_i^*,a_i^*)\}_{i=1}^N$ of expert state-action pairs;
     \item the true cost is \textbf{linear} in some known features $\boldsymbol\phi(s,a)\in\R^d$:
     \begin{equation}
         c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a),\qquad \mathbf w\in\R^d.
@@ -105,11 +105,11 @@ The first thing to notice is that, under linearity, the objective of a policy is
 \end{equation}
 Therefore, if a policy $\pi$ \textbf{matches the feature expectations of the expert}, i.e.,
 \begin{equation}\label{feature_matching}
-    \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right],
+    \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right],
 \end{equation}
 then it has the same cost as the expert \textit{for every} $\mathbf w$, in particular for the unknown true one. The right-hand side can be estimated from the dataset with the empirical \textbf{average feature count}
 \begin{equation}
-    \hat{\boldsymbol\phi}^\star=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^\star,a_i^\star),
+    \hat{\boldsymbol\phi}^*=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^*,a_i^*),
 \end{equation}
 which summarizes the distribution of the expert trajectories.
 
@@ -130,7 +130,7 @@ We look for a policy that solves
 \begin{equation}\label{maxent_prob}
     \begin{cases}
         \displaystyle\max_{\pi}\ \VA_{s\sim d_\mu^\pi}\left[\mathrm{Entropy}\big(\pi(\cdot\mid s)\big)\right]\\[1.5ex]
-        \text{ s.t. }\ \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right].
+        \text{ s.t. }\ \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right].
     \end{cases}
 \end{equation}
 First we rewrite the objective. Since
@@ -143,7 +143,7 @@ we have that
 \end{equation}
 Then we handle the constraint using \textbf{Lagrange multipliers}, with a multiplier $\mathbf w\in\R^d$ (one for each feature), obtaining the min-max problem
 \begin{equation}
-    \max_{\mathbf w\in\R^d}\ \min_{\pi}\ \underbrace{\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right]+\mathbf w^\top\left(\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right]\right)}_{\ell(\pi,\mathbf w)}.
+    \max_{\mathbf w\in\R^d}\ \min_{\pi}\ \underbrace{\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right]+\mathbf w^\top\left(\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]\right)}_{\ell(\pi,\mathbf w)}.
 \end{equation}
 Notice that the multiplier $\mathbf w$ plays exactly the role of the \textbf{weights of the cost}: the Lagrangian formulation tells us that the cost to learn is $c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$.
 
@@ -157,7 +157,7 @@ For a \textit{fixed} $\mathbf w$, the inner minimization is
 \end{equation}
 the optimal policy is the Boltzmann policy $\pi^{\mathbf w}(a\mid s)\propto e^{-Q(s,a)}$ (low cost $\Rightarrow$ high probability). For the outer maximization over $\mathbf w$ we use the gradient of the Lagrangian: by the envelope argument,
 \begin{equation}
-    \nabla_{\mathbf w}\ell(\pi^{\mathbf w},\mathbf w)=\VA_{s,a\sim d_\mu^{\pi^{\mathbf w}}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right],
+    \nabla_{\mathbf w}\ell(\pi^{\mathbf w},\mathbf w)=\VA_{s,a\sim d_\mu^{\pi^{\mathbf w}}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right],
 \end{equation}
 that is, the difference between the feature counts of the current policy and those of the expert. Since we are maximizing over $\mathbf w$, we perform a gradient \textit{ascent} step: if the learner visits a feature more often than the expert, the cost of that feature is increased, and vice versa. The resulting procedure is Algorithm \ref{alg:MaxEntIRL}.
 \begin{algorithm}[H]
@@ -166,12 +166,12 @@ that is, the difference between the feature counts of the current policy and tho
     \State Initialize $\mathbf w^0\in\R^d$
     \For{$t=0,1,\dots,T-1$}
         \State $\pi^t=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[(\mathbf w^t)^\top\boldsymbol\phi(s,a)+\ln\pi(a\mid s)\right]$ \quad\greenText{(best response: soft value iteration)}
-        \State $\mathbf w^{t+1}=\mathbf w^t+\eta\left(\VA_{s,a\sim d_\mu^{\pi^t}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^\star}}\left[\boldsymbol\phi(s,a)\right]\right)$ \quad\greenText{(gradient update: $\mathbf w^{t+1}=\mathbf w^t+\eta\nabla_{\mathbf w}\ell(\pi^t,\mathbf w^t)$)}
+        \State $\mathbf w^{t+1}=\mathbf w^t+\eta\left(\VA_{s,a\sim d_\mu^{\pi^t}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]\right)$ \quad\greenText{(gradient update: $\mathbf w^{t+1}=\mathbf w^t+\eta\nabla_{\mathbf w}\ell(\pi^t,\mathbf w^t)$)}
     \EndFor
     \State \Return $\bar\pi=\mathrm{Uniform}(\pi^0,\dots,\pi^{T-1})$
 \end{algorithmic}
 \end{algorithm}
-In practice the expectation under the expert is replaced by the average feature count $\hat{\boldsymbol\phi}^\star$ computed from the dataset, and the one under $\pi^t$ is computed exactly (the dynamics are known) or by sampling. The returned policy $\bar\pi$ is a \textit{mixture}: at the beginning of each episode one of the policies $\pi^0,\dots,\pi^{T-1}$ is drawn uniformly and followed for the whole episode.
+In practice the expectation under the expert is replaced by the average feature count $\hat{\boldsymbol\phi}^*$ computed from the dataset, and the one under $\pi^t$ is computed exactly (the dynamics are known) or by sampling. The returned policy $\bar\pi$ is a \textit{mixture}: at the beginning of each episode one of the policies $\pi^0,\dots,\pi^{T-1}$ is drawn uniformly and followed for the whole episode.
 
 \begin{boxobservation}{}{}
     In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(-\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate low-cost trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires to \textit{solve an RL problem} (the inner loop), which is expensive.
@@ -228,21 +228,21 @@ This is the cross-entropy loss of the previous section: a binary classifier. We 
 \end{equation}
 where $\beta>0$ prices the trade-off between reward and deviation from $\pi_{\text{ref}}$. This is the same computation as maximum-entropy RL, with $\pi_{\text{ref}}$ in place of the uniform policy (indeed $-\mathrm{KL}(\pi\Vert\mathrm{Unif})=\mathrm{Entropy}(\pi)+\text{const}$), and it has a closed-form solution. Defining
 \begin{equation}
-    \pi^\star(\tau)=\frac{1}{Z}\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},\qquad Z=\sum_\tau\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},
+    \pi^*(\tau)=\frac{1}{Z}\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},\qquad Z=\sum_\tau\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},
 \end{equation}
 we can write the objective as
 \begin{align}
     \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)}\right]&=-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta}}\right]\\
-    &=-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi^\star\big)+\beta\ln Z,
+    &=-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi^*\big)+\beta\ln Z,
 \end{align}
-which is maximized by $\pi=\pi^\star$ (the KL is nonnegative and zero if and only if the two distributions coincide). Notice the \textit{direction} of the KL: here it is $\mathrm{KL}(\pi\Vert\pi_{\text{ref}})$, with the new policy in the first argument, unlike the trust-region constraint of the natural policy gradient.
+which is maximized by $\pi=\pi^*$ (the KL is nonnegative and zero if and only if the two distributions coincide). Notice the \textit{direction} of the KL: here it is $\mathrm{KL}(\pi\Vert\pi_{\text{ref}})$, with the new policy in the first argument, unlike the trust-region constraint of the natural policy gradient.
 
 In practice, the problem is solved with \textbf{PPO} on the fitted reward, with the KL term in the objective. This is the pipeline used for instruction-following language models: \textit{demonstrations} (supervised fine-tuning, i.e., behavior cloning of human-written answers), then \textit{reward model} (from comparisons), then \textit{PPO}. In this case a trajectory $\tau$ is a prompt together with the generated response. The role of $\beta$ is crucial: for small $\beta$ the optimizer finds the gaps of the reward model, while for large $\beta$ nothing moves from $\pi_{\text{ref}}$. Finally, the closed form above holds for \textit{one prompt and one response}, not for a general MDP.
 
 \subsection{DPO: Preferences without a Reward Model}
-\textbf{Direct Preference Optimization} (DPO) removes the reward model and the RL step. The idea is to read the tilted optimum \textit{backwards}: from the expression of $\pi^\star$ we get that \textbf{every policy defines a reward}:
+\textbf{Direct Preference Optimization} (DPO) removes the reward model and the RL step. The idea is to read the tilted optimum \textit{backwards}: from the expression of $\pi^*$ we get that \textbf{every policy defines a reward}:
 \begin{equation}
-    R(\tau)=\beta\ln\frac{\pi^\star(\tau)}{\pi_{\text{ref}}(\tau)}+\beta\ln Z.
+    R(\tau)=\beta\ln\frac{\pi^*(\tau)}{\pi_{\text{ref}}(\tau)}+\beta\ln Z.
 \end{equation}
 Plugging this expression into the Bradley--Terry loss, the term $\beta\ln Z$ \textit{cancels} in the difference $R(\tau^+)-R(\tau^-)$ (it depends on the prompt but not on the response), and we can fit the policy $\pi_\btheta$ directly:
 \begin{equation}
