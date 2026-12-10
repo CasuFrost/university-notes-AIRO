@@ -155,6 +155,10 @@ How do we compute $Q^\pit(s,a)$ in Equation \eqref{PG_theorem}? This is a famili
     \State \Return $\btheta$
 \end{algorithmic}
 \end{algorithm}
+\noindent $G_t$ at each iteration is computed backwards:\begin{equation}
+    G_t = r_{t+1}+\gamma G_{t+1}.
+\end{equation}
+Furthermore, we are assuming that the parametrized policy $\pi_\btheta$ that we chosen can be differentiated (i.e., we can compute $\nabla_\btheta \log \pit$).
 \subsection{Baseline in the Gradient}
 As we discussed in Chapter \ref{chap:API}, the Monte-Carlo return $G$ suffers from high variance. To reduce it, we introduce a \textit{baseline} $\blueText{b(s)}$, that is, a function of the state $s$ alone (it must not depend on the action). The baseline reduces variance in policy gradient methods by providing a reference point against which the sampled returns are compared, while leaving the gradient unbiased. The gradient becomes:
 \begin{equation}
@@ -183,24 +187,23 @@ A common choice for the baseline is the value function, $b(s)=V^\pit(s)$; hence,
     &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-V^\pit(s)) \right]\\
     &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot A^\pit(s,a) \right].
 \end{align}
-$Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b(s)$.
+$Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b_\w(s)$, which is in turn a function parameterized by $\w$ which must approximate $V^\pit$, so its parameters must be updated as well at each iteration.
 \begin{algorithm}[H]
 \caption{REINFORCE with Baseline}\label{alg:REINFORCE_baseline}
 \begin{algorithmic}[1]
-    \State Initialize policy parameters $\btheta$, baseline $b$
-    \For{$\text{iteration} = 1, 2, \dots$}
-        \State Collect a set of trajectories $\{\tau^i\}$ by executing the current policy $\pit$
-        \State At each timestep $t$ in each trajectory $\tau^i$, compute:
-        \begin{align*}
-            &\text{Return } G_t^i = \sum_{t'=t}^{T-1} \gamma^{t'-t} r_{t'+1}^i, \text{ and} \\
-            &\text{Advantage estimate } \hat{A}_t^i = G_t^i - b(s_t^i).
-        \end{align*}
-        \State Re-fit the baseline by minimizing $\displaystyle \sum_i \sum_t \big\| b(s_t^i) - G_t^i \big\|^2$
-        \State Update the policy using a policy gradient estimate $\hat{\mathbf{g}}$, which is a sum of terms $\nabla_\btheta \ln \pit(a_t^i \mid s_t^i)\, \hat{A}_t^i$ \quad\greenText{(plug $\hat{\mathbf{g}}$ into SGD or Adam)}
+    \State Initialize policy parameters $\btheta$ arbitrarily
+    \For{each episode $\{s_1, a_1, r_2, \dots, s_{T-1}, a_{T-1}, r_T\} \sim \pit$}
+        \For{$t = 1$ to $T-1$}
+            \State $\hat A_t=G_t-b_\w(s_t)$
+            \State $\w\leftarrow\w+\eta_w \hat A_t\nabla_\w b_\w(s_t)$
+            \State $\btheta \leftarrow \btheta + \eta\, \gamma^t\, \hat A_t \nabla_\btheta \log \pit(a_t \mid s_t)$
+        \EndFor
     \EndFor
+    \State \Return $\btheta$
 \end{algorithmic}
 \end{algorithm}
-\section{The Actor-Critic Algorithm}
+\noindent $G_t$ is an approximation of $Q^\pit(s_t,a_t)$
+ while $b_\w(s_t)$ is an approximation of $V^\pit(s_t)$, hence $G_t-b_\w(s_t)$ is the approximation of $A^\pit$.\section{The Actor-Critic Algorithm}
 The REINFORCE algorithm still has high variance, since it derives from the Monte-Carlo method. Instead of waiting for the end of an episode to obtain the sample $G$, in the policy gradient theorem \ref{def:PG_teo} we replace the true state-action value $Q^\pit(s,a)$ with a parametrized estimate $Q_\w(s,a)$, defined by a second set of parameters $\w$:
 \begin{equation}
     Q^\pit(s,a)\approx Q_\w(s,a).
@@ -230,10 +233,10 @@ Algorithm \ref{alg:QAC} describes the Actor-Critic method under the assumption t
     \State Sample $a \sim \pit(\cdot \mid s)$
     \For{each step}
         \State Sample reward $r \sim R(\cdot\mid s,a)$; sample transition $s' \sim p(\cdot\mid s,a)$
-        \State Sample action $a' \sim \pit(\cdot \mid s')$
+        \State Sample action $a' \sim \pit(\cdot \mid s')$ \hfill\greenText{(chosen by the actor)}\hphantom{aaaaaaaa}
+        \State $\btheta \leftarrow \btheta + \eta \nabla_\btheta \ln \pit(a \mid s)\, Q_{\mathbf{w}}(s, a)$ \hfill\greenText{(use the critic to update the actor)}\hphantom{aaaaaaaa}
         \State $\delta \leftarrow r + \gamma Q_{\mathbf{w}}(s', a') - Q_{\mathbf{w}}(s, a)$
-        \State $\btheta \leftarrow \btheta + \eta \nabla_\btheta \ln \pit(a \mid s)\, Q_{\mathbf{w}}(s, a)$
-        \State $\mathbf{w} \leftarrow \mathbf{w} + \beta \delta \boldsymbol{\phi}(s, a)$
+        \State $\mathbf{w} \leftarrow \mathbf{w} + \beta \delta \boldsymbol{\phi}(s, a)$ \hfill\greenText{  (update of the critic)}\hphantom{aaaaaaaa}
         \State $a \leftarrow a'$, $s \leftarrow s'$
     \EndFor
 \end{algorithmic}
@@ -360,7 +363,7 @@ Since we want to update the policy from $\pi_t$ to $\pi_{t+1}$ without changing 
     \end{equation}
     In order to impose such a condition, instead of solving the unconstrained optimization problem of Equation \eqref{unc_prob}, we add a constraint on the KL-divergence of the two distributions:
     \begin{equation}
-        \begin{cases}
+        \boxed{\begin{cases}
         \btheta_{t+1}=\arg\max_{\blueText{\btheta}}
         \VA_{s\sim d_\mu^{\pi_t}}\left[
             \VA_{a\sim\pi_{\blueText{\btheta}}(\cdot\mid s)}\left[
@@ -368,7 +371,7 @@ Since we want to update the policy from $\pi_t$ to $\pi_{t+1}$ without changing 
             \right]
         \right]\\ 
         \text{ s.t. }\mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_{t+1}})\le \delta
-    \end{cases}
+    \end{cases}}
     \end{equation}
     for a small $\delta\in\R^+$.
 \end{itemize}
@@ -419,7 +422,7 @@ How can we solve the optimization problem over the trust region? The trajectory 
             A^{\pi_t}(s,a)
         \right]
     \right]}}_{\text{advantage against itself: }\mathbf 0}+
-    \overbrace{\underbrace{(\btheta-\btheta_t)^\top}_{\Delta\btheta^\top}\VA_{s\sim d_\mu^{\pi_t}}\left[
+    \overbrace{\underbrace{(\btheta-\btheta_t)}_{\Delta\btheta}{}^\top\VA_{s\sim d_\mu^{\pi_t}}\left[
         \VA_{a\sim\pi_t(\cdot\mid s)}\left[
             \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
         \right]
@@ -437,7 +440,7 @@ where the last equality follows from the policy gradient theorem. The \sapText{ 
         \ln\frac{\pi_t(a\mid s)}{\pit(a\mid s)}
      \right]\\[1.5ex]
     &\ell(\btheta)\approx
-    \ell(\btheta_t)+\nabla_\btheta\ell(\btheta_t)^\top(\btheta-\btheta_t)+
+    \ell(\btheta_t)+\blueText{\nabla_\btheta\ell(\btheta_t)}^\top(\btheta-\btheta_t)+
     \frac{1}{2}(\btheta-\btheta_t)^\top
     \nabla^2_\btheta\ell(\btheta_t)
     (\btheta-\btheta_t).
@@ -446,7 +449,7 @@ The term $\ell(\btheta_t)$ is zero:
 \begin{equation}
     \ell(\btheta_t)= \mathrm{KL}(\rho_{\pi_{t}}\,\Vert\, \rho_{\pi_t})=0.
 \end{equation}
-For the gradient of $\ell$, we use the fact that $\ln\frac{x}{y}=\ln x-\ln y$ (only the term $-\ln\pit$ depends on $\btheta$):
+For the \blueText{gradient of $\ell$}, we use the fact that $\ln\frac{x}{y}=\ln x-\ln y$ (only the term $-\ln\pit$ depends on $\btheta$):
 \begin{equation}
     \nabla_\btheta\ell(\btheta_t)=\frac{1}{1-\gamma}
     \VA_{s\sim d_\mu^{\pi_t}}\left[
@@ -622,7 +625,7 @@ to rewrite the solution in the following way.
 \noindent So, in practice, we move in the direction of the gradient pre-multiplied by the inverse of the Fisher information matrix.
 \begin{boxobservation}{}{}
     The matrix $F_{\btheta_t}$ is generally invertible; if it is not, one can use the Moore--Penrose pseudoinverse:\begin{equation}
-         \btheta_{t+1}=\btheta_t+\eta F_{\btheta_t}^{\dagger}\nabla_{\btheta}J(\btheta_t).
+         \btheta_{t+1}=\btheta_t+\eta F_{\btheta_t}^{\#}\nabla_{\btheta}J(\btheta_t).
     \end{equation}
 \end{boxobservation}
 \subsection{The Trust Region Policy Optimization Algorithm}

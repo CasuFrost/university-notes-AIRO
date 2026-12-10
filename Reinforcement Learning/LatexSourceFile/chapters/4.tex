@@ -174,7 +174,7 @@ In this case, instead of having a table $\hat Q(s,a)$ we have (at time step $t$)
     \item It updates the weights as follows:
     \begin{equation}
         \boxed{
-            \mathbf{w}_{t+1} \leftarrow \mathbf{w}_t + \alpha \Big[ r + \gamma \hat{Q}(s', \cdot; \mathbf{w}_t) - \hat{Q}(s, a; \mathbf{w}_t) \Big] \nabla_{\mathbf{w}_t} \hat{Q}(s, a; \mathbf{w}_t)
+            \mathbf{w}_{t+1} \leftarrow \mathbf{w}_t + \alpha \Big[ r + \gamma \hat{Q}(s', \cdot; \mathbf{w}_t) - \hat{Q}(s, a; \mathbf{w}_t) \Big] \nabla_{\mathbf{w}} \hat{Q}(s, a; \mathbf{w}_t)
         }.
     \end{equation}
 \end{itemize}
