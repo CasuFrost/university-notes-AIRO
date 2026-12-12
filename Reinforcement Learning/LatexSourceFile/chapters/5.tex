@@ -88,7 +88,9 @@ $
         \VA_{s_1\sim \hat f_\btheta(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)-
         \VA_{s_1\sim  f(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)
      \right]+
-     \gamma\VA_{a_0\sim\pi(\cdot\mid s_0), s_1\sim f(\cdot\mid s_0,a_0)}\left[
+     \gamma\VA_{\substack{
+     a_0\sim\pi(\cdot\mid s_0)\\ s_1\sim f(\cdot\mid s_0,a_0)
+    }}\left[
         \hat V^\pi(s_1)-V^\pi(s_1)
      \right]
 \end{align}
@@ -97,7 +99,9 @@ Notice how we ended up in a recursive definition:\begin{align}
         \VA_{s_1\sim \hat f_\btheta(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)-
         \VA_{s_1\sim  f(\cdot\mid s_0,a_0)}\hat V^\pi(s_1)
      \right]+
-     \gamma\VA_{a_0\sim\pi(\cdot\mid s_0), s_1\sim f(\cdot\mid s_0,a_0)}\left[
+     \gamma\VA_{\substack{
+     a_0\sim\pi(\cdot\mid s_0)\\ s_1\sim f(\cdot\mid s_0,a_0)
+    }}\left[
         \blueText{\hat V^\pi(s_1)-V^\pi(s_1)}
      \right]
 \end{align}
@@ -129,10 +133,10 @@ we use this in Equation \eqref{eq:sim_diff}, with $g=\hat V^\pi$:\begin{align}
     \|_1\right]\le\\ 
     &\frac{\gamma}{(1-\gamma)^2}\VA_{s,a\sim d_{s_0}^\pi}\left[\|
     \hat f_\btheta (\cdot\mid s,a)-f (\cdot\mid s,a)
-    \|_1\right].
-\end{align}\hfill$\blacksquare$\bigskip
+    \|_1\right].\text{\hphantom{aaaaaaaaaaaaaaaaaaaaaaaaaaa}}\blacksquare
+\end{align} 
 
-\noindent The sup of $\hat V^\pi$ is at most $\nicefrac{1}{1-\gamma}$ since the rewards are assumed to be in $[0,1]$. Since the same argument applies to $V^\pi-\hat V^\pi$, the bound holds also for the absolute difference. We can bound the policy performance difference by the expected model disagreement measured along the
+The sup of $\hat V^\pi$ is at most $\nicefrac{1}{1-\gamma}$ since the rewards are assumed to be in $[0,1]$. Since the same argument applies to $V^\pi-\hat V^\pi$, the bound holds also for the absolute difference. We can bound the policy performance difference by the expected model disagreement measured along the
 trajectories that $\pi$ actually generates in the real world. We have to train the model on the \textbf{data distribution of the current policy} ($d_{s_0}^\pi$): The simulator does not need to be perfect everywhere in the state space, but it must have very low $L_1$ error $$\|
 \hat f_\btheta (\cdot\mid s,a)-f (\cdot\mid s,a)
 \|_1$$

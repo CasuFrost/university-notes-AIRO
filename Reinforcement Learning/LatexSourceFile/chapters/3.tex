@@ -123,7 +123,7 @@ which is a quadratic form ($\mathbf x^\top P_h\mathbf x$), so the assumption mad
 \end{algorithmic}
 \end{algorithm}
 Notice how the best action at a given state is a term proportional to that state, in fact this is a \textit{proportional regulator}. Here $V_h^*(\mathbf x)=\mathbf x^\top P_h\mathbf x$ is known as the \textbf{cost-to-go}.
-\begin{boxobservation}
+\begin{boxobservation}{}{}
     The update of $P_h$ in Algorithm \ref{alg:value_iteration_LQR} is the discrete-time \textbf{Riccati equation}. By substituting $K_h^*$ and expanding, it can be equivalently written as\begin{equation}
         P_h=C_x+F_x^\top P_{h+1}F_x-F_x^\top P_{h+1}F_u\left(C_u+F_u^\top P_{h+1}F_u\right)^{-1}F_u^\top P_{h+1}F_x.
     \end{equation}

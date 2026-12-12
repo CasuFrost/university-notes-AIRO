@@ -279,7 +279,7 @@ in case we are estimating the state-action value function, the target $y$ must u
 How should we choose $n$? In practice, it is observed that intermediate values for $n$ perform better than the extremes (TD and Monte-Carlo), observe Figure \ref{nstepboot}.
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.35\textwidth]{images/nstepboot.png}
+    \includegraphics[width=0.35\textwidth]{images/nstepboot.eps}
     \caption{RMS error over 19 states for different values of $n$.}
     \label{nstepboot}
 \end{figure}
@@ -410,11 +410,11 @@ where $\hat Q(s_T, a) = 0$ if the episode terminates at step $T \le t+n$ (so the
 \end{figure}
 In $n$-step expected SARSA, all intermediate transitions are sampled and the expectation is taken only at the last step. Conversely, the \textbf{Tree Backup} algorithm takes an expectation over all actions at every step along the trajectory: the sampled action $a_{t+1}$ is used only to continue the path, while the remaining actions are weighted by their policy probabilities. Its recursive $n$-step target is defined as:
 \begin{equation}
-y_{t:t+n} = r_t + \gamma \sum_{a \neq a_{t+1}} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) + \gamma \pi(a_{t+1} \mid s_{t+1})\, y_{t+1:t+n},
+y_{t:t+n} = r_t + \gamma \sum_{a \neq a_{t+1}} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a) + \gamma \pi(a_{t+1} \mid s_{t+1})\, y_{t+1:t+n}
 \end{equation}
 with base case
 \[
-y_{t:t+1} = r_t + \gamma \sum_{a \in A} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a),
+y_{t:t+1} = r_t + \gamma \sum_{a \in A} \pi(a \mid s_{t+1}) \hat{Q}(s_{t+1}, a)
 \]
 and terminal boundary $y_{T-1:T+n-1} = r_{T-1}$ when $s_T$ is a terminal state.
 
