@@ -34,7 +34,6 @@ Behavior cloning is easy to implement and uses all the tools of supervised learn
     \end{equation}
 \end{boxtheorem}
 The bound is \textbf{quadratic} in the effective horizon $\frac{1}{1-\gamma}$. This is worse than what we would expect from a ``statistical'' error alone (an error $\epsilon$ at every step would cost $\epsilon$ per step, hence a loss linear in the horizon $\frac{\epsilon}{1-\gamma}$). \textit{Why?}
-
 A proof can be obtained using the \textit{performance difference lemma}, which states that for any two policies $\pi,\pi'$:
 \begin{equation}
     V^{\pi'}(s_0)-V^{\pi}(s_0)=\frac{1}{1-\gamma}\VA_{s\sim d_{s_0}^{\pi'},\,a\sim\pi'(\cdot\mid s)}\left[A^{\pi}(s,a)\right].

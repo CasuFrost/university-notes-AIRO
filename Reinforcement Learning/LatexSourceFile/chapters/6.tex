@@ -664,18 +664,14 @@ This can be rewritten more explicitly as
                 A^{\pi_t}(s,a)
             \right]\right]-\lambda \VA_{s\sim d_\mu^{\pi_t}}\left[
                 \mathrm{KL}\big(\pi_t(\cdot\mid s)\,\Vert\, \pit(\cdot\mid s)\big)
-                \right],
+                \right]
 \end{equation}
 where the constant factor $\frac{1}{1-\gamma}$ has been absorbed into $\lambda$. Rewriting the first term with importance sampling and expanding the KL term, we get (up to an additive constant independent of $\btheta$):
 \begin{equation}\label{penalty}
-    L^{\text{KL}}(\btheta)=\VA_{s\sim d_\mu^{\pi_t}}\left[
+    L^{\text{KL}}(\btheta) = \VA_{s\sim d_\mu^{\pi_t}}\left[
         \VA_{a\sim\pi_t(\cdot\mid s)}\left[
-           \underbrace{\frac{\pit(a\mid s)}{\pi_t(a\mid s)}}_{\blueText{r_t(\btheta)}} A^{\pi_t}(s,a)
-        \right]
-    \right]
-    - \lambda \VA_{s\sim d_\mu^{\pi_t}}\left[
-        \VA_{a\sim\pi_t(\cdot\mid s)}\left[
-            -\ln \pit(a\mid s)
+           \underbrace{\frac{\pit(a\mid s)}{\pi_t(a\mid s)}}_{\blueText{r_t(\btheta)}}\, A^{\pi_t}(s,a)
+           + \orangeText{\lambda}\, \ln \pit(a\mid s)
         \right]
     \right].
 \end{equation}
@@ -684,7 +680,7 @@ The term $\blueText{r_t(\btheta)}$ highlights the importance-sampling relationsh
     \item $r_t(\btheta)>1$: Action $a$ has become more likely under the new policy.
     \item $r_t(\btheta)<1$: Action $a$ has become less likely under the new policy.
 \end{itemize}
-Calculating and calibrating the coefficient of the KL penalty in Equation~\eqref{penalty} can be cumbersome. PPO-Clip circumvents this issue by removing the KL term altogether and acting directly on the ratio $r_t(\btheta)$: it removes any incentive for the ratio to leave a narrow range $[1 - \epsilon, \, 1 + \epsilon]$ around $1$ (with $\epsilon$ small, typically $0.1$ or $0.2$). The new objective function $ L^{\text{clip}}(\btheta)$ is called the \textbf{clipped surrogate objective}:\begin{equation}
+Calculating and calibrating the coefficient $\orangeText{\lambda}$ of the KL penalty in Equation~\eqref{penalty} can be cumbersome. PPO-Clip circumvents this issue by removing the KL term altogether and acting directly on the ratio $r_t(\btheta)$: it removes any incentive for the ratio to leave a narrow range $[1 - \epsilon, \, 1 + \epsilon]$ around $1$ (with $\epsilon$ small, typically $0.1$ or $0.2$). The new objective function $ L^{\text{clip}}(\btheta)$ is called the \textbf{clipped surrogate objective}:\begin{equation}
     L^{\text{clip}}(\btheta)=\VA_{s\sim d_\mu^{\pi_t}}\left[
         \VA_{a\sim\pi_t(\cdot\mid s)}\left[
             \min\Big(
@@ -694,7 +690,7 @@ Calculating and calibrating the coefficient of the KL penalty in Equation~\eqref
         \right]
     \right],
 \end{equation}
-where the clipping operator is defined as:
+where the \textit{clipping operator} (also called clamping operator) is defined as:
 \begin{equation}
     \operatorname{clip}\big(r_t(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) =
     \begin{cases}
@@ -706,6 +702,8 @@ where the clipping operator is defined as:
 The optimization problem becomes:\begin{equation}
     \operatorname*{arg\,max}_{{\btheta}} L^{\text{clip}}(\btheta).
 \end{equation}
+Although PPO-Clip removes the explicit Kullback--Leibler (KL) penalty from its objective function, it implicitly bounds $\mathrm{KL}(\pi_t \,\|\, \pi_{\boldsymbol{\theta}})$ by directly constraining the probability ratio $r_t(\boldsymbol{\theta}) = \frac{\pi_{\boldsymbol{\theta}}(a \mid s)}{\pi_t(a \mid s)}$ within the interval $[1 - \epsilon, 1 + \epsilon]$.
+\newpage
 \begin{itemize}
     \item \textbf{Pros:}
     \begin{itemize}
@@ -757,8 +755,8 @@ We now describe the practical implementation of PPO:
     \For{epoch $= 1, \dots, K$}
         \For{each mini-batch $\mathcal{B} \subset \mathcal{D}_t$}
             \State Compute ratio $r_h(\btheta) = \frac{\pit(a_h \mid s_h)}{\pi_t(a_h \mid s_h)}$ for all $(s_h, a_h) \in \mathcal{B}$
-            \State Update actor $\btheta$ by maximizing $\hat{L}^{\text{clip}}(\btheta)$ \greenText{(via Adam / SGA)}
-            \State Update critic $\w$ by minimizing $\frac{1}{|\mathcal{B}|}\sum_{(s_h,a_h)\in\mathcal{B}} \big(\hat V_\w(s_h) - \hat{R}_h\big)^2$
+            \State Update actor $\btheta$ by maximizing $\hat{L}^{\text{clip}}(\btheta)$ \hfill\greenText{(via Adam / SGA)}
+            \State Update critic $\w$ by minimizing $\frac{1}{|\mathcal{B}|}\sum_{(s_h,a_h)\in\mathcal{B}} \big(\hat V_\w(s_h) - \hat{R}_h\big)^2$\hfill\greenText{(via Adam / SGD)}
         \EndFor
     \EndFor
     \State Set $\btheta_{t+1} \leftarrow \btheta$ and $\w_{t+1} \leftarrow \w$, and discard $\mathcal{D}_t$
