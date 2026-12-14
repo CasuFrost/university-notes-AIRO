@@ -104,11 +104,11 @@ The first thing to notice is that, under linearity, the objective of a policy is
 \end{equation}
 Therefore, if a policy $\pi$ \textbf{matches the feature expectations of the expert}, i.e.,
 \begin{equation}\label{feature_matching}
-    \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right],
+    \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]
 \end{equation}
 then it has the same cost as the expert \textit{for every} $\mathbf w$, in particular for the unknown true one. The right-hand side can be estimated from the dataset with the empirical \textbf{average feature count}
 \begin{equation}
-    \hat{\boldsymbol\phi}^*=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^*,a_i^*),
+    \hat{\boldsymbol\phi}^*=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^*,a_i^*)
 \end{equation}
 which summarizes the distribution of the expert trajectories.
 

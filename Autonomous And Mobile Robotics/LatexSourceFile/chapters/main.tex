@@ -2916,4 +2916,27 @@ Only the third technique guarantees asymptotic stabilization on the goal $\q_g$ 
 Consider technique 3, in online planning, we just impose $\mathbf f_t(\q)$ as the reference velocity (this is actually just feedback control), in offline planning to obtain the path $\q_1,\q_2,\dots,\q_T$ we integrate numerically over time the force field:\begin{equation}
     \q_{k+1}=\q_k+T_s\mathbf f_t(\q_k)
 \end{equation}
-with $T_s$ as integration step, this is just the numerical implementation of the gradient descent algorithm to find the minimum of $U_t(\q)$.  The technique 3 will stop the motion at local minima of $U_t(\q)$ (where $\mathbf f_t=\mathbf 0$). 
+with $T_s$ as integration step, this is just the numerical implementation of the gradient descent algorithm to find the minimum of $U_t(\q)$.  The technique 3 will stop the motion at local minima of $U_t(\q)$ (where $\mathbf f_t=\mathbf 0$). \bigskip
+
+\noindent\textbf{Online implementation}: Artificial potential fields are particularly suited for online planning, a common scenario is the following: there is a disk-shaped robot that is equipped with a range finder, it can detect all the obstacles that are at a bounded distance from him. Localization (for example, with the EKF) is needed in order to compute the attractive potential field of the goal, the exteroceptive sensor instead sees the obstacles and compute the repulsive field, usually in online implementations, only the closest point to the robot is considered.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/APF_implem.eps}
+\end{figure}
+\section{Local Minima in APF}
+In this section we discuss about methods to avoid getting stuck in local minima during the planning phase with artificial potential fields (APF). The classical APF method is \textbf{not complete}, it may not return a solution (a path from $\q_s$ to $\q_g$) even if it exists. We will see three ways to overcome this problem.
+\subsection{Best-First Algorithm}
+In this method $\mathcal C_{\text{free}}$ is \textit{discretized} in a finite number of regular square cells, and we define the potential of each cell (centered in $\q_i$), as the potential $U_t(\q_i)$ at the center of that cell. Let $\epsilon$ being the length of the side of each cell\begin{equation}
+    U'(\q)=U_t(\q_i) \text{ where } \|\q-\q_i\|_{\infty}\le \frac{\epsilon}{2}
+\end{equation}
+$U'$ is the potential of the discretized space, then the algorithm is the following:\begin{itemize}
+    \item From the current cell, we expand the tree considering as leafs all the cells at distance 1 (Manhattan).
+    \item Consider all the leafs, and select the one with minimum $U'$.
+    \item If is the goal cell terminate, else set as the current and expand again.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{images/best_first.png}
+\end{figure}
+This algorithm is the discrete version of the gradient descent, this algorithm is resolution complete, it always finds a path if it exists on the discretize space. Its complexity is exponential in the dimension of the configuration space, hence is not suitable for high-dimensional tasks.
+\subsection{Navigation Functions}

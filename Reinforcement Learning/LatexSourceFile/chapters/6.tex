@@ -78,7 +78,7 @@ its probability distribution depends on $\btheta$:
 \end{equation}
 so the objective function can be rewritten as:
 \begin{equation}\label{objective_2}
-    J(\btheta)=\VA_{\tau\sim\rho_\btheta}\underbrace{\left[\sum_{h=0}^{\infty}\gamma^hr_h\right]}_{R(\tau)}=\sum_{\tau}R(\tau)\rho_\btheta(\tau),
+    J(\btheta)=\VA_{\tau\sim\rho_\btheta}\underbrace{\left[\sum_{h=0}^{\infty}\gamma^hr_h\right]}_{R(\tau)}=\sum_{\tau}R(\tau)\rho_\btheta(\tau)
 \end{equation}
 where the sum is taken over the set of all possible trajectories (it becomes an integral for continuous spaces). We have to compute the gradient of Equation \eqref{objective_2}:
 \begin{align}
@@ -163,9 +163,9 @@ Furthermore, we are assuming that the parametrized policy $\pi_\btheta$ that we 
 As we discussed in Chapter \ref{chap:API}, the Monte-Carlo return $G$ suffers from high variance. To reduce it, we introduce a \textit{baseline} $\blueText{b(s)}$, that is, a function of the state $s$ alone (it must not depend on the action). The baseline reduces variance in policy gradient methods by providing a reference point against which the sampled returns are compared, while leaving the gradient unbiased. The gradient becomes:
 \begin{equation}
     \nabla_\btheta J(\btheta)
-    = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-\blueText{b(s)}) \right],
+    = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-\blueText{b(s)}) \right]
 \end{equation}
-that is,
+that is
 \begin{equation}
     \nabla_\btheta J(\btheta)
     = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s)\, Q^{\pit}(s,a)-\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)} \right].
@@ -688,7 +688,7 @@ Calculating and calibrating the coefficient $\orangeText{\lambda}$ of the KL pen
                 \operatorname{clip}\big(r_t(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) A^{\pi_t}(s,a)
             \Big)
         \right]
-    \right],
+    \right]
 \end{equation}
 where the \textit{clipping operator} (also called clamping operator) is defined as:
 \begin{equation}
@@ -720,7 +720,7 @@ Although PPO-Clip removes the explicit Kullback--Leibler (KL) penalty from its o
 \end{itemize}
 \subsection{Practical On-Policy Implementation}
 To be implemented, the PPO algorithm needs an estimate of the advantage $A(s,a)$ at every step. We can build it from the critic's TD error:\begin{equation}
-    \delta_t=r_t+\gamma\hat V_\w(s_{t+1})-\hat V_\w(s_t),
+    \delta_t=r_t+\gamma\hat V_\w(s_{t+1})-\hat V_\w(s_t)
 \end{equation}
 recalling that $\hat V_\w$ is parametrized by a set of weights $\w$. The $n$-step advantage uses $n$ actual rewards:\begin{equation}
     \hat A_t^{(n)}=\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
@@ -739,7 +739,7 @@ We now describe the practical implementation of PPO:
         \hat{L}^{\text{clip}}(\btheta) = \frac{1}{|\mathcal{B}|} \sum_{(s_h, a_h) \in \mathcal{B}} \min\Big(
             r_h(\btheta) \hat{A}_h, \;
             \operatorname{clip}\big(r_h(\btheta), \, 1-\epsilon, \, 1+\epsilon\big) \hat{A}_h
-        \Big),
+        \Big)
     \end{equation}
     where $r_h(\btheta) = \frac{\pit(a_h \mid s_h)}{\pi_t(a_h \mid s_h)}$. In practice, the actor objective is often augmented with an entropy bonus $c_2\, \mathcal{H}\big(\pit(\cdot\mid s_h)\big)$ to encourage exploration. Simultaneously, the critic parameters $\w$ are updated by minimizing the squared-error value loss $\frac{1}{|\mathcal{B}|}\sum_{(s_h, a_h) \in \mathcal{B}} (\hat V_\w(s_h) - \hat{R}_h)^2$.
     \item \textbf{Policy Synchronization and Buffer Discard:} Once the $K$ epochs are completed, we set $\btheta_{t+1} \leftarrow \btheta$ (and $\w_{t+1} \leftarrow \w$), \textbf{discard the entire buffer $\mathcal{D}_t$}, and repeat from Step 1 with the new policy $\pi_{t+1}$.
