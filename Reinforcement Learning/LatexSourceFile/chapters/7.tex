@@ -88,31 +88,31 @@ The remedy is \textbf{pessimism} about what the data does not cover. There are s
 \end{itemize}
 
 \section{Inverse Reinforcement Learning}
-Behavior cloning copies the actions of the expert but does not understand \textit{why} the expert acts that way. \textbf{Inverse Reinforcement Learning} (IRL) tries instead to recover the reward (or cost) function that the expert is optimizing: we assume that the expert is optimal \textit{for the true cost}, and we infer such a cost from the demonstrations. Once the cost is known, a policy is obtained by solving the (forward) RL problem, which in general generalizes better than a policy that only copies the demonstrations, since it can reason about states never visited by the expert.
+Behavior cloning copies the actions of the expert but does not understand \textit{why} the expert acts that way. \textbf{Inverse Reinforcement Learning} (IRL) tries instead to recover the reward function that the expert is optimizing: we assume that the expert is optimal \textit{for the true reward}, and we infer such a reward from the demonstrations. Once the reward is known, a policy is obtained by solving the (forward) RL problem, which in general generalizes better than a policy that only copies the demonstrations, since it can reason about states never visited by the expert.
 
 We make two assumptions:
 \begin{itemize}
     \item the \textbf{transition function is known}, and we have a dataset $\mathcal D=\{(s_i^*,a_i^*)\}_{i=1}^N$ of expert state-action pairs;
-    \item the true cost is \textbf{linear} in some known features $\boldsymbol\phi(s,a)\in\R^d$:
+    \item the true reward is \textbf{linear} in some known features $\boldsymbol\phi(s,a)\in\R^d$:
     \begin{equation}
-        c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a),\qquad \mathbf w\in\R^d.
+        r(s,a)=\mathbf w^\top\boldsymbol\phi(s,a),\qquad \mathbf w\in\R^d.
     \end{equation}
 \end{itemize}
 The first thing to notice is that, under linearity, the objective of a policy is a function of its \textit{feature expectations}:
 \begin{equation}
-    \VA_\pi\left[\sum_{h=0}^{\infty}\gamma^h c(s_h,a_h)\right]=\frac{1}{1-\gamma}\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)\right]=\frac{1}{1-\gamma}\mathbf w^\top\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right].
+    \VA_\pi\left[\sum_{h=0}^{\infty}\gamma^h r(s_h,a_h)\right]=\frac{1}{1-\gamma}\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)\right]=\frac{1}{1-\gamma}\mathbf w^\top\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right].
 \end{equation}
 Therefore, if a policy $\pi$ \textbf{matches the feature expectations of the expert}, i.e.,
 \begin{equation}\label{feature_matching}
     \VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]
 \end{equation}
-then it has the same cost as the expert \textit{for every} $\mathbf w$, in particular for the unknown true one. The right-hand side can be estimated from the dataset with the empirical \textbf{average feature count}
+then it has the same reward as the expert \textit{for every} $\mathbf w$, in particular for the unknown true one. The right-hand side can be estimated from the dataset with the empirical \textbf{average feature count}
 \begin{equation}
     \hat{\boldsymbol\phi}^*=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol\phi(s_i^*,a_i^*)
 \end{equation}
 which summarizes the distribution of the expert trajectories.
 
-The problem is that the feature-matching condition of Equation \eqref{feature_matching} is \textbf{ill-posed}: there are infinitely many policies (and costs) satisfying it. We need a principle to choose among them, which is the \textit{maximum entropy} principle.
+The problem is that the feature-matching condition of Equation \eqref{feature_matching} is \textbf{ill-posed}: there are infinitely many policies (and rewards) satisfying it. We need a principle to choose among them, which is the \textit{maximum entropy} principle.
 
 \subsection{Entropy and the Maximum Entropy Principle}
 \begin{boxdefinition}{Entropy}{}
@@ -140,32 +140,32 @@ we have that
 \begin{equation}
     \arg\max_\pi\VA_{s\sim d_\mu^\pi}\left[\mathrm{Entropy}\big(\pi(\cdot\mid s)\big)\right]=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right].
 \end{equation}
-Then we handle the constraint using \textbf{Lagrange multipliers}, with a multiplier $\mathbf w\in\R^d$ (one for each feature), obtaining the min-max problem
+Then we handle the constraint using \textbf{Lagrange multipliers}, with a multiplier $\mathbf w\in\R^d$ (one for each feature), obtaining the max-min problem
 \begin{equation}
-    \max_{\mathbf w\in\R^d}\ \min_{\pi}\ \underbrace{\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right]+\mathbf w^\top\left(\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]\right)}_{\ell(\pi,\mathbf w)}.
+    \max_{\mathbf w\in\R^d}\ \min_{\pi}\ \underbrace{\VA_{s,a\sim d_\mu^\pi}\left[\ln\pi(a\mid s)\right]-\mathbf w^\top\left(\VA_{s,a\sim d_\mu^\pi}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]\right)}_{\ell(\pi,\mathbf w)}.
 \end{equation}
-Notice that the multiplier $\mathbf w$ plays exactly the role of the \textbf{weights of the cost}: the Lagrangian formulation tells us that the cost to learn is $c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$.
+Notice that the multiplier $\mathbf w$ plays exactly the role of the \textbf{weights of the reward}: the Lagrangian formulation tells us that the reward to learn is $r(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$.
 
 For a \textit{fixed} $\mathbf w$, the inner minimization is
 \begin{equation}
-    \pi^{\mathbf w}=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)+\ln\pi(a\mid s)\right]
+    \pi^{\mathbf w}=\arg\max_\pi\VA_{s,a\sim d_\mu^\pi}\left[\mathbf w^\top\boldsymbol\phi(s,a)-\ln\pi(a\mid s)\right]
 \end{equation}
-(the term depending only on the expert is a constant in $\pi$). This is \textbf{an RL problem with cost} $c(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$, but with an additional term $\ln\pi(a\mid s)$ that rewards a high entropy: it is the maximum-entropy RL problem of the previous chapter, written in terms of costs and with temperature $1$. It can be solved by \textbf{soft value iteration}: defining the soft values
+(the term depending only on the expert is a constant in $\pi$). This is \textbf{an RL problem with reward} $r(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)$, but with an additional term $-\ln\pi(a\mid s)$ that rewards a high entropy: it is the maximum-entropy RL problem of the previous chapter, with temperature $1$. It can be solved by \textbf{soft value iteration}: defining the soft values
 \begin{equation}
-    Q(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[V(s')\right],\qquad V(s)=-\ln\sum_{a}e^{-Q(s,a)},
+    Q(s,a)=\mathbf w^\top\boldsymbol\phi(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}\left[V(s')\right],\qquad V(s)=\ln\sum_{a}e^{Q(s,a)},
 \end{equation}
-the optimal policy is the Boltzmann policy $\pi^{\mathbf w}(a\mid s)\propto e^{-Q(s,a)}$ (low cost $\Rightarrow$ high probability). For the outer maximization over $\mathbf w$ we use the gradient of the Lagrangian: by the envelope argument,
+the optimal policy is the Boltzmann policy $\pi^{\mathbf w}(a\mid s)\propto e^{Q(s,a)}$ (high reward $\Rightarrow$ high probability). For the outer maximization over $\mathbf w$ we use the gradient of the Lagrangian: by the envelope argument,
 \begin{equation}
-    \nabla_{\mathbf w}\ell(\pi^{\mathbf w},\mathbf w)=\VA_{s,a\sim d_\mu^{\pi^{\mathbf w}}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right],
+    \nabla_{\mathbf w}\ell(\pi^{\mathbf w},\mathbf w)=\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^{\mathbf w}}}\left[\boldsymbol\phi(s,a)\right],
 \end{equation}
-that is, the difference between the feature counts of the current policy and those of the expert. Since we are maximizing over $\mathbf w$, we perform a gradient \textit{ascent} step: if the learner visits a feature more often than the expert, the cost of that feature is increased, and vice versa. The resulting procedure is Algorithm \ref{alg:MaxEntIRL}.
+that is, the difference between the feature counts of the expert and those of the current policy. Since we are maximizing over $\mathbf w$, we perform a gradient \textit{ascent} step: if the learner visits a feature more often than the expert, the reward of that feature is decreased, and vice versa. The resulting procedure is Algorithm \ref{alg:MaxEntIRL}.
 \begin{algorithm}[H]
 \caption{Maximum Entropy IRL}\label{alg:MaxEntIRL}
 \begin{algorithmic}[1]
     \State Initialize $\mathbf w^0\in\R^d$
     \For{$t=0,1,\dots,T-1$}
-        \State $\pi^t=\arg\min_\pi\VA_{s,a\sim d_\mu^\pi}\left[(\mathbf w^t)^\top\boldsymbol\phi(s,a)+\ln\pi(a\mid s)\right]$ \quad\greenText{(best response: soft value iteration)}
-        \State $\mathbf w^{t+1}=\mathbf w^t+\eta\left(\VA_{s,a\sim d_\mu^{\pi^t}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]\right)$ \quad\greenText{(gradient update: $\mathbf w^{t+1}=\mathbf w^t+\eta\nabla_{\mathbf w}\ell(\pi^t,\mathbf w^t)$)}
+        \State $\pi^t=\arg\max_\pi\VA_{s,a\sim d_\mu^\pi}\left[(\mathbf w^t)^\top\boldsymbol\phi(s,a)-\ln\pi(a\mid s)\right]$ \hfill\greenText{(best response: soft value iteration)}\hphantom{aaa}
+        \State $\mathbf w^{t+1}=\mathbf w^t+\eta\left(\VA_{s,a\sim d_\mu^{\pi^*}}\left[\boldsymbol\phi(s,a)\right]-\VA_{s,a\sim d_\mu^{\pi^t}}\left[\boldsymbol\phi(s,a)\right]\right)$ \hfill\greenText{($\mathbf w^{t+1}=\mathbf w^t+\eta\nabla_{\mathbf w}\ell(\pi^t,\mathbf w^t)$)}\hphantom{aaa}
     \EndFor
     \State \Return $\bar\pi=\mathrm{Uniform}(\pi^0,\dots,\pi^{T-1})$
 \end{algorithmic}
@@ -173,7 +173,7 @@ that is, the difference between the feature counts of the current policy and tho
 In practice the expectation under the expert is replaced by the average feature count $\hat{\boldsymbol\phi}^*$ computed from the dataset, and the one under $\pi^t$ is computed exactly (the dynamics are known) or by sampling. The returned policy $\bar\pi$ is a \textit{mixture}: at the beginning of each episode one of the policies $\pi^0,\dots,\pi^{T-1}$ is drawn uniformly and followed for the whole episode.
 
 \begin{boxobservation}{}{}
-    In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(-\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate low-cost trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires to \textit{solve an RL problem} (the inner loop), which is expensive.
+    In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate high-reward trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires to \textit{solve an RL problem} (the inner loop), which is expensive.
 \end{boxobservation}
 
 \section{Human-in-the-Loop Reinforcement Learning}
@@ -192,7 +192,7 @@ The advantages are that we can teach \textbf{harder tasks}, where we cannot easi
 \subsection{Preference-Based Learning}
 Let $\sigma=\big((s_0,a_0),\dots,(s_{k-1},a_{k-1})\big)$ be a \textit{segment} of a trajectory. The human is shown two segments $\sigma^0,\sigma^1$ and indicates which one is preferable. We learn a reward model $\hat r_\psi(s,a)$, with parameters $\psi$, by formulating the problem as a \textbf{binary classification}: the \textit{preference predictor} is
 \begin{equation}
-    P_\psi\left[\sigma^1\succ\sigma^0\right]=\frac{\exp\sum_t\hat r_\psi(s_t^1,a_t^1)}{\sum_{i\in\{0,1\}}\exp\sum_t\hat r_\psi(s_t^i,a_t^i)},
+    P_\psi\left[\sigma^1\succ\sigma^0\right]=\frac{\exp\sum_t\hat r_\psi(s_t^1,a_t^1)}{\sum_{i\in\{0,1\}}\exp\sum_t\hat r_\psi(s_t^i,a_t^i)}
 \end{equation}
 where $\sigma^1\succ\sigma^0$ is the event that segment $1$ is preferable to segment $0$: the probability of preferring a segment is a softmax of the \textit{sum of the rewards} over the segment. Given a dataset of labeled comparisons $(\sigma^0,\sigma^1,y)$, where $y=(y(0),y(1))$ is the distribution chosen by the human (e.g., $(1,0)$ if $\sigma^0$ is preferred, $(0.5,0.5)$ if the two are equal), the reward model is learned by minimizing the \textbf{cross entropy}:
 \begin{equation}

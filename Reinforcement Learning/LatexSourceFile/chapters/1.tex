@@ -181,9 +181,19 @@ because we didn't tried arm 2 as many times as arm
         \item update the statistics.
     \end{itemize}
 \end{itemize}
-\noindent\textbf{What is the idea behind?} The UCB algorithm follows the principle of \emph{optimism in the face of uncertainty}, balancing \textbf{exploitation} (via the empirical mean $\hat{\mu}_i^t$) and \textbf{exploration} (via the confidence bonus $\sqrt{\ln(KT/\delta)/N_t(i)}$). An arm is selected either because it has consistently yielded high rewards or because it has been sampled infrequently and thus retains high potential. As suboptimal arms are pulled, their uncertainty shrinks and their empirical mean approaches the true (lower) mean, naturally shifting focus toward the optimal arm without wasting samples.\bigskip
-
-\noindent Now let's compute the immediate regret at a given time step $t\ge K$ for the chosen action $a_{I_t}$.
+\noindent\textbf{What is the idea behind?} The UCB algorithm follows the principle of \emph{optimism in the face of uncertainty}, balancing \textbf{exploitation} (via the empirical mean $\hat{\mu}_i^t$) and \textbf{exploration} (via the confidence bonus $\sqrt{\ln(KT/\delta)/N_t(i)}$). An arm is selected either because it has consistently yielded high rewards or because it has been sampled infrequently and thus retains high potential. As suboptimal arms are pulled, their uncertainty shrinks and their empirical mean approaches the true (lower) mean, naturally shifting focus toward the optimal arm without wasting samples.
+\begin{boxtheorem}{Regret of the UCB}{}
+    With the UCB algorithm, the following bound holds:
+    \begin{equation}
+        \text{Regret}_T= O\left(\sqrt{KT\ln\left(\frac{KT}{\delta}\right)}\right)
+    \end{equation}
+    or
+    \begin{equation}
+        \text{Regret}_T=\tilde O(\sqrt{KT})
+    \end{equation}
+    with probability $1-\delta$.
+\end{boxtheorem}
+\noindent\textit{Proof}: Let's compute the immediate regret at a given time step $t\ge K$ for the chosen action $a_{I_t}$.
  $\mu^*$ is the mean of the best action's reward, with probability $1-\delta$, its true value does not go higher than its upper confidence bound:\begin{equation}
     \mu^* \le \hat{\mu}_{I^*}^t + \sqrt{\frac{\ln(KT/\delta)}{N_t(I^*)}}
  \end{equation}
@@ -207,18 +217,7 @@ we replace this inequality in Equation \eqref{UCB_proof_Step1}:\begin{align}
 If $N_t(I_t)$ is small, the bound on the instantaneous regret is large but we have to explore, if it's large, we exploit and the regret is small. The first $K$ rounds (one pull per arm) contribute at most $K$ to the regret, so the total regret summing over all iterations is:\begin{equation}\label{ucb_bound}
     \text{Regret}_T = \sum_{t=0}^{T-1} (\mu^* - \mu_{I_t}) \le K+\sum_{t=K}^{T-1} 2 \sqrt{\frac{\ln(KT/\delta)}{N_t(I_t)}} \le K+2\sqrt{\ln(KT/\delta)} \cdot \greenText{\sum_{t=K}^{T-1} \sqrt{\frac{1}{N_t(I_t)}}}.
 \end{equation}
-\begin{boxtheorem}{Regret of the UCB}{}
-    With the UCB algorithm, the following bound holds:
-    \begin{equation}
-        \text{Regret}_T= O\left(\sqrt{KT\ln\left(\frac{KT}{\delta}\right)}\right)
-    \end{equation}
-    or
-    \begin{equation}
-        \text{Regret}_T=\tilde O(\sqrt{KT})
-    \end{equation}
-    with probability $1-\delta$.
-\end{boxtheorem}
-\noindent\textit{Proof}:  We want to bound the \greenText{ summation term } appearing in the UCB regret bound in Equation \eqref{ucb_bound}. First we cluster the pulled arms into $K$ groups, where the $i$-th group contains all steps where arm $i$ is pulled:\begin{equation}
+We want to bound the \greenText{ summation term } appearing in the UCB regret bound in Equation \eqref{ucb_bound}. First we cluster the pulled arms into $K$ groups, where the $i$-th group contains all steps where arm $i$ is pulled:\begin{equation}
     \sum_{t=K}^{T-1}\sqrt{\frac{1}{N_t(I_t)}}=\sum_{i=1}^{K}\sum_{t=K}^{T-1}\mathbb{1}\{I_t=i\}\sqrt{\frac{1}{N_t(i)}}
 \end{equation}
 then, since each time arm $i$ is pulled its counter increases by one,\begin{equation}\label{specific}

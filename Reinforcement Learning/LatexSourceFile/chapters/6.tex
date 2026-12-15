@@ -52,19 +52,21 @@ If $V(s_0,\btheta)$ is differentiable with respect to $\btheta$, we can compute 
         \pit(a\mid s)=\frac{\exp\left( f_\btheta(s,a)\right)}{\sum_{a'\in A}\exp\left( f_\btheta(s,a')\right)}
     \end{equation}
     with $f_\btheta(s,a)$ being a general nonlinear function (e.g., a neural network).
+    
     \item For a \textit{continuous action set} $A\subseteq\R$, we can consider a \textbf{Gaussian policy}:
     \begin{equation}
-        \pit(a\mid s)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\left(
+        \pit(a\mid s)=\frac{1}{\sqrt{2\uppi\sigma^2}}\exp\left(
             -\frac{(a-f_\btheta(s))^2}{2\sigma^2}
         \right).
     \end{equation}
+
     If an action is a vector $\mathbf a\in\R^d$ (for example, actuator torques on a robot's joints):
     \begin{equation}
-        \pit(\mathbf a\mid s)=\frac{1}{(2\pi\sigma^2)^{d/2}}\exp\left(
+        \pit(\mathbf a\mid s)=\frac{1}{(2\uppi\sigma^2)^{d/2}}\exp\left(
             -\frac{\|\mathbf a-f_\btheta(s)\|^2}{2\sigma^2}
         \right),
     \end{equation}
-    with $f_\btheta(s)$ being a general nonlinear function (e.g., a neural network). The $\pi$ inside the definition is the constant, not the policy.
+    with $f_\btheta(s)$ being a general nonlinear function (e.g., a neural network). The $\uppi$ inside the definition is the constant, not the policy.
 \end{itemize}
 Now we take into account the \textbf{likelihood ratio}. Let $\tau$ be a trajectory:
 \begin{equation}
@@ -113,7 +115,7 @@ Let's see how we can compute the gradient of its logarithm (assuming that the tr
 \begin{equation}
     \nabla_\btheta\log\rho_\btheta(\tau^{(i)})=
     \nabla_\btheta\log\left[
-        \mu(s_0)\prod_{t=0}^{T-1}\pit(a_t\mid s_t)\underbrace{p(s_{t+1}\mid s_t,a_t)}_{\text{dynamics model}}
+        \mu(s_0)\prod_{t=0}^{T-1}\pit(a_t\mid s_t)\underbrace{p(s_{t+1}\mid s_t,a_t)}_{\text{dynamic model}}
     \right].
 \end{equation}
 We can bring the logarithm inside, and the product becomes a sum:
@@ -170,7 +172,13 @@ that is
     \nabla_\btheta J(\btheta)
     = \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s)\, Q^{\pit}(s,a)-\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)} \right].
 \end{equation}
-Does the term $\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)}$ introduce a bias? For the baseline not to alter the expected value of the gradient, by linearity of expectation it suffices to show that $\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]$ equals zero. Recalling that $d_\mu^{\pit}(s,a) = d_\mu^{\pit}(s)\,\pit(a \mid s)$, we expand the expectation over states and actions:
+Does the term $\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)}$ introduce a bias? For the baseline not to alter the expected value of the gradient, by linearity of expectation it suffices to show that $\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]$ equals zero.
+\begin{boxtheorem}{Baseline Unbiasedness}{}
+    The baseline $b(s)$ do not introduce a bias in the gradient:\begin{equation}
+        \VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]=\mathbf 0.
+    \end{equation}
+\end{boxtheorem}
+\noindent\textit{Proof}: Recalling that $d_\mu^{\pit}(s,a) = d_\mu^{\pit}(s)\,\pit(a \mid s)$, we expand the expectation over states and actions:
 \begin{align}
     &\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]\\
     =&\sum_{s \in S} d_\mu^{\pit}(s) \sum_{a \in A} \pit(a\mid s)\,\nabla_\btheta \ln \pit(a \mid s)\, b(s)\\
@@ -179,13 +187,15 @@ Does the term $\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)}$ introduce a
     =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s)\, \nabla_\btheta \underbrace{\sum_{a \in A} \pit(a\mid s)}_{=\,1}\\
     =&\sum_{s \in S} d_\mu^{\pit}(s)\, b(s)\, \nabla_\btheta (1) = \mathbf{0}.
 \end{align}
-Since $\sum_{a \in A} \pit(a \mid s) = 1$ for every state $s$, the gradient of this sum with respect to $\btheta$ vanishes, and therefore the expected value of the baseline term is zero. Note that the assumption that $b(s)$ depends only on $s$ is crucial: if the baseline also depended on the action $a$, it could not be factored out of the inner summation over $A$, the term would in general not vanish, and a bias would be introduced in the gradient estimate.
+\hfill$\blacksquare$\bigskip
+
+\noindent Since $\sum_{a \in A} \pit(a \mid s) = 1$ for every state $s$, the gradient of this sum with respect to $\btheta$ vanishes, and therefore the expected value of the baseline term is zero. Note that the assumption that $b(s)$ depends only on $s$ is crucial: if the baseline also depended on the action $a$, it could not be factored out of the inner summation over $A$, the term would in general not vanish, and a bias would be introduced in the gradient estimate.
 
 A common choice for the baseline is the value function, $b(s)=V^\pit(s)$; hence, we can rewrite the gradient as:
 \begin{align}
     \nabla_\btheta J(\btheta)
-    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot (Q^{\pit}(s,a)-V^\pit(s)) \right]\\
-    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \cdot A^\pit(s,a) \right].
+    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \, (Q^{\pit}(s,a)-V^\pit(s)) \right]\\
+    &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \, A^\pit(s,a) \right].
 \end{align}
 $Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b_\w(s)$, which is in turn a function parameterized by $\w$ which must approximate $V^\pit$, so its parameters must be updated as well at each iteration.
 \begin{algorithm}[H]
@@ -703,7 +713,6 @@ The optimization problem becomes:\begin{equation}
     \operatorname*{arg\,max}_{{\btheta}} L^{\text{clip}}(\btheta).
 \end{equation}
 Although PPO-Clip removes the explicit Kullback--Leibler (KL) penalty from its objective function, it implicitly bounds $\mathrm{KL}(\pi_t \,\|\, \pi_{\boldsymbol{\theta}})$ by directly constraining the probability ratio $r_t(\boldsymbol{\theta}) = \frac{\pi_{\boldsymbol{\theta}}(a \mid s)}{\pi_t(a \mid s)}$ within the interval $[1 - \epsilon, 1 + \epsilon]$.
-\newpage
 \begin{itemize}
     \item \textbf{Pros:}
     \begin{itemize}

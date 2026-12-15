@@ -102,7 +102,6 @@ Notice the difference with the single-agent DDPG: the only changes are the depen
 
 \subsection{COunterfactual Multi-Agent policy gradients (COMA)}
 COMA is designed for the \textit{fully cooperative} setting with a single shared reward. It uses a \textbf{centralized critic}: it does not suffer from non-stationarity, but it has the scalability problem of joint learners, since it estimates the Q-values of the joint action $\mathbf u$ conditioned on the central state $s$. The main goal of COMA is to attempt to solve the multi-agent \textbf{credit assignment} problem: with a shared reward, how much did agent $a$ contribute?
-
 The solution is to compute a \textbf{counterfactual baseline} for each agent $a$:
 \begin{itemize}
     \item \textit{marginalize} over the actions of the agent $a$;
@@ -251,5 +250,5 @@ Several problems remain open:
 \begin{itemize}
     \item \textbf{open-endedness}: how to design environments that do not admit ``dominating'' strategies? For example, in hide and seek, when using a deterministic environment only 4 stages of emergence are observed;
     \item \textbf{evaluation}: how to choose the test skills? Is the transfer learning performance the best metric?
-    \item \textbf{sample efficiency}: look at the training time! $500$ million episodes $\times$ $200$ steps per episode $=100$ billion steps.
+    \item \textbf{sample efficiency}: consider the training time: $500$ million episodes $\times$ $200$ steps per episode $=100$ billion steps.
 \end{itemize}
