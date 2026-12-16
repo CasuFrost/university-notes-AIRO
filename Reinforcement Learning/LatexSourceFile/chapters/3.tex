@@ -71,7 +71,12 @@ We assume (for now) that the dynamics is deterministic, as defined in Equation \
     &=\mathbf x^\top C_x\mathbf x+
     \mathbf u^\top C_u\mathbf u+V_{h+1}^*(\blueText{F_x\mathbf x+F_u\mathbf u}).
 \end{align}
-We will show by \textbf{backward induction} on $h$ that the value function is a quadratic form. The base case is $h=H$: the value is the final cost, $V_H^*(\mathbf x)=c_H(\mathbf x)$, which is a quadratic form (or zero). For the inductive step we make the following assumption:\begin{center}
+\begin{boxproposition}{}{}
+    The value function $V_h^*(\mathbf x)$ is a quadratic form, i.e. it exists a symmetric matrix $P_h$ such that:\begin{equation}
+        V_h^*(\mathbf x)=\mathbf x^\top P_h\mathbf x.
+    \end{equation}
+\end{boxproposition}
+\noindent\textit{Proof}: We will show by \textbf{backward induction} on $h$ that the value function is a quadratic form. The base case is $h=H$: the value is the final cost, $V_H^*(\mathbf x)=c_H(\mathbf x)$, which is a quadratic form (or zero). For the inductive step we make the following assumption:\begin{center}
     The value function $V^*_{h+1}$ is a \textbf{quadratic form}.
 \end{center}
 So, we can write $V_{h+1}^*(\mathbf x)=\mathbf x^\top P_{h+1}\mathbf x$, with $P_{h+1}$ being a symmetric positive semidefinite $d\times d$ matrix, and we want to prove that the same holds for $V_h^*$. We rewrite the action-value function as:
@@ -108,7 +113,9 @@ Now we can substitute $\mathbf u =K_h^* \mathbf x $ into Equation \eqref{Q_h_sta
     (F_x+F_uK_h^*)^\top  P_{h+1} (F_x+F_uK_h^*)
 )\mathbf x\\ &=\mathbf x^\top P_h\mathbf x,
 \end{align}
-which is a quadratic form ($\mathbf x^\top P_h\mathbf x$), so the assumption made at the beginning was correct and the inductive step is complete. Notice how $P_h$ can be computed when $P_{h+1}$ is known: due to the finite horizon, we are able to compute in closed form the cost at the final step, hence $P_H$ can be initialized according to the final cost $c_H$ (for instance $P_H=C_x$ if $c_H(\mathbf x)=\mathbf x^\top C_x\mathbf x$, or $P_H=\mathcal O$ if there is no final cost); then we can reconstruct $P_h$ for all $h$ backwards.
+which is a quadratic form ($\mathbf x^\top P_h\mathbf x$), so the assumption made at the beginning was correct and the inductive step is complete.\hfill$\blacksquare$\bigskip
+
+\noindent Notice how $P_h$ can be computed when $P_{h+1}$ is known: due to the finite horizon, we are able to compute in closed form the cost at the final step, hence $P_H$ can be initialized according to the final cost $c_H$ (for instance $P_H=C_x$ if $c_H(\mathbf x)=\mathbf x^\top C_x\mathbf x$, or $P_H=\mathcal O$ if there is no final cost); then we can reconstruct $P_h$ for all $h$ backwards.
 \begin{algorithm}[H]
 \caption{Value Iteration as LQR}\label{alg:value_iteration_LQR}
 \begin{algorithmic}[1]

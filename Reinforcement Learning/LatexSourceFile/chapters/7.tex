@@ -205,7 +205,6 @@ The overall procedure alternates the following steps:
     \item optimize the reward model using the cross-entropy loss;
     \item optimize the policy with an off-policy algorithm using the learned reward $\hat r_\psi$.
 \end{enumerate}
-
 \subsection{RLHF: a Reward Model from Comparisons}
 This framework is the basis of \textbf{Reinforcement Learning from Human Feedback} (RLHF). The starting point is that people cannot write a reward, nor score outputs reliably, but \textit{they can compare two}. The \textbf{Bradley--Terry} model assumes that the preference is a logistic function of a difference of rewards:
 \begin{equation}
@@ -225,18 +224,25 @@ This is the cross-entropy loss of the previous section: a binary classifier. We 
 \begin{equation}
     \max_\pi\ \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi_{\text{ref}}\big),
 \end{equation}
-where $\beta>0$ prices the trade-off between reward and deviation from $\pi_{\text{ref}}$. This is the same computation as maximum-entropy RL, with $\pi_{\text{ref}}$ in place of the uniform policy (indeed $-\mathrm{KL}(\pi\Vert\mathrm{Unif})=\mathrm{Entropy}(\pi)+\text{const}$), and it has a closed-form solution. Defining
+where $\beta>0$ prices the trade-off between reward and deviation from $\pi_{\text{ref}}$. This is the same computation as maximum-entropy RL, with $\pi_{\text{ref}}$ in place of the uniform policy (indeed $-\mathrm{KL}(\pi\Vert\mathrm{Unif})=\mathrm{Entropy}(\pi)+\text{const}$), and it has a closed-form solution.
+
+\begin{boxtheorem}{KL-Regularized Reward Maximization}{}
+For $\beta>0$, the unique maximizer of $\VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi_{\text{ref}}\big)$ is
 \begin{equation}
-    \pi^*(\tau)=\frac{1}{Z}\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},\qquad Z=\sum_\tau\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},
+    \pi^*(\tau)=\frac{1}{Z}\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta},\qquad Z=\sum_\tau\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta}.
 \end{equation}
-we can write the objective as
+\end{boxtheorem}
+\noindent\textit{Proof}: With $\pi^*$ defined as above, we can write the objective as
 \begin{align}
-    \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)}\right]&=-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta}}\right]\\
+    \VA_{\tau\sim\pi}\left[R(\tau)\right]-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)}\right]&=-\beta\VA_{\tau\sim\pi}\left[\ln\frac{\pi(\tau)}{\pi_{\text{ref}}(\tau)\,e^{R(\tau)/\beta}}\right]\nonumber\\
     &=-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi^*\big)+\beta\ln Z,
 \end{align}
-which is maximized by $\pi=\pi^*$ (the KL is nonnegative and zero if and only if the two distributions coincide). Notice the \textit{direction} of the KL: here it is $\mathrm{KL}(\pi\Vert\pi_{\text{ref}})$, with the new policy in the first argument, unlike the trust-region constraint of the natural policy gradient.
+which is maximized by $\pi=\pi^*$ (the KL is nonnegative and zero if and only if the two distributions coincide). \hfill$\blacksquare$\bigskip
+
+\noindent Notice the \textit{direction} of the KL: here it is $\mathrm{KL}(\pi\Vert\pi_{\text{ref}})$, with the new policy in the first argument, unlike the trust-region constraint of the natural policy gradient.
 
 In practice, the problem is solved with \textbf{PPO} on the fitted reward, with the KL term in the objective. This is the pipeline used for instruction-following language models: \textit{demonstrations} (supervised fine-tuning, i.e., behavior cloning of human-written answers), then \textit{reward model} (from comparisons), then \textit{PPO}. In this case a trajectory $\tau$ is a prompt together with the generated response. The role of $\beta$ is crucial: for small $\beta$ the optimizer finds the gaps of the reward model, while for large $\beta$ nothing moves from $\pi_{\text{ref}}$. Finally, the closed form above holds for \textit{one prompt and one response}, not for a general MDP.
+
 
 \subsection{DPO: Preferences without a Reward Model}
 \textbf{Direct Preference Optimization} (DPO) removes the reward model and the RL step. The idea is to read the tilted optimum \textit{backwards}: from the expression of $\pi^*$ we get that \textbf{every policy defines a reward}:
