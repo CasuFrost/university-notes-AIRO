@@ -286,11 +286,11 @@ with the eligibility trace updated as:
 \end{equation}
 We summarize all the policy gradient methods seen:
 \begin{align}
-    &\textbf{REINFORCE:} & \nabla_\btheta J(\btheta) &= \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, G_t \right] \\
-    &\textbf{Q Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, Q_\w(s_t, a_t) \right] \\
-    &\textbf{Advantage Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, A_\w(s_t, a_t) \right] \\
-    &\textbf{Temporal Difference Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \nabla_\btheta \ln \pit(a_t \mid s_t) \, \delta_t \right] \\
-    &\textbf{$\text{TD}(\lambda)$ Actor-Critic:} &\nabla_\btheta J(\btheta) &\approx  \VA_{\pit} \left[ \delta_t \, E_t \right]
+    &\textbf{REINFORCE:} & \nabla_\btheta J(\btheta) &= \VA_{\pit} \left[ \gamma^t \, \nabla_\btheta \ln \pit(a_t \mid s_t) \, G_t \right] \\
+    &\textbf{Q Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \gamma^t \, \nabla_\btheta \ln \pit(a_t \mid s_t) \, Q_\w(s_t, a_t) \right] \\
+    &\textbf{Advantage Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \gamma^t \, \nabla_\btheta \ln \pit(a_t \mid s_t) \, A_\w(s_t, a_t) \right] \\
+    &\textbf{Temporal Difference Actor-Critic:} & \nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \gamma^t \, \nabla_\btheta \ln \pit(a_t \mid s_t) \, \delta_t \right] \\
+    &\textbf{$\text{TD}(\lambda)$ Actor-Critic:} &\nabla_\btheta J(\btheta) &\approx \VA_{\pit} \left[ \gamma^t \, \delta_t \, E_t \right]
 \end{align}
 \section{The Natural Policy Gradient}
 \subsection{Trust Region}
@@ -581,7 +581,7 @@ hence
 \begin{equation}
     \mathbf x= F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x}.
 \end{equation}
-We can then rewrite the LQ problem as
+Then, we rewrite the LQ problem in the new set of coordinates:
 \begin{equation}
     \begin{cases}
        \displaystyle\operatorname*{arg\,max}_{\tilde{\mathbf x}}& \mathbf c^\top( F_{\btheta_t}^{-\nicefrac{1}{2}}\tilde{\mathbf x})\\ 
@@ -624,7 +624,8 @@ Recalling that $\mathbf x=\btheta-\btheta_t$ is the parameter displacement, we o
 \end{equation}
 We denote
 \begin{equation}
-    \eta=\frac{\sqrt{\bar\delta}}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}
+    \eta=\frac{\sqrt{\bar\delta}}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}=
+    \frac{\sqrt{2(1-\gamma)\delta}}{\|F_{\btheta_t}^{-\nicefrac{1}{2}}\nabla_{\btheta}J(\btheta_t)\|}
 \end{equation}
 to rewrite the solution in the following way.
 \begin{boxdefinition}{Natural Policy Gradient}{}
