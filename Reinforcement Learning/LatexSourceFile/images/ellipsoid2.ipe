@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!DOCTYPE ipe SYSTEM "ipe.dtd">
 <ipe version="70218" creator="Ipe 7.2.28">
-<info created="D:20261130155027" modified="D:20261130155246"/>
+<info created="D:20261130155027" modified="D:20261217174211"/>
 <ipestyle name="basic">
 <symbol name="arrow/arc(spx)">
 <path stroke="sym-stroke" fill="sym-stroke" pen="sym-pen">
@@ -323,33 +323,13 @@ h
 <page>
 <layer name="alpha"/>
 <view layers="alpha" active="alpha"/>
-<path layer="alpha" matrix="1 0 0 1 -16 -92" stroke="black" arrow="linear/small">
-208 704 m
-208 768 l
-</path>
-<path matrix="1 0 0 1 -16 -92" stroke="black" arrow="linear/small">
-192 720 m
-304 720 l
-</path>
-<path matrix="0.899287 0.437358 -0.218679 0.449644 168.549 207.202" stroke="black" fill="0.753" dash="dotted">
+<path layer="alpha" matrix="0.899287 0.437358 -0.218679 0.449644 168.549 207.202" stroke="black" fill="0.753" dash="dotted">
 24 0 0 24 248 748 e
 </path>
-<text matrix="1 0 0 1 -12 -92" transformations="translations" pos="308 720" stroke="black" type="label" width="6.769" height="3.38" depth="1.1" halign="center" valign="center" size="script" style="math">x_1</text>
-<text matrix="1 0 0 1 -116 -36" transformations="translations" pos="308 720" stroke="black" type="label" width="6.769" height="3.378" depth="1.07" halign="center" valign="center" size="script" style="math">x_2</text>
 <text matrix="1 0 0 1 -32 -52" transformations="translations" pos="308 720" stroke="black" type="label" width="34.049" height="6.133" depth="2.6" halign="center" valign="center" size="script" style="math">\mathbf x^\top
     F_{\boldsymbol{\theta}_t}
     \mathbf x\le\delta</text>
-<path matrix="1 0 0 1 140 -92" stroke="black" arrow="linear/small">
-208 704 m
-208 768 l
-</path>
-<path matrix="1 0 0 1 140 -92" stroke="black" arrow="linear/small">
-192 720 m
-304 720 l
-</path>
-<text matrix="1 0 0 1 144 -92" transformations="translations" pos="308 720" stroke="black" type="label" width="6.769" height="4.562" depth="1.1" halign="center" valign="center" size="script" style="math">\tilde x_1</text>
-<text matrix="1 0 0 1 40 -36" transformations="translations" pos="308 720" stroke="black" type="label" width="6.769" height="4.56" depth="1.07" halign="center" valign="center" size="script" style="math">\tilde x_2</text>
-<text matrix="1 0 0 1 116 -64" transformations="translations" pos="308 720" stroke="black" type="label" width="25.046" height="6.132" depth="0.96" halign="center" valign="center" size="script" style="math">\tilde{\mathbf x}^\top
+<text matrix="1 0 0 1 112 -52" transformations="translations" pos="308 720" stroke="black" type="label" width="25.046" height="6.132" depth="0.96" halign="center" valign="center" size="script" style="math">\tilde{\mathbf x}^\top
     \tilde{
     \mathbf x}\le\delta</text>
 <path stroke="0.502 0.502 1" pen="fat" arrow="normal/normal">
@@ -359,6 +339,26 @@ h
 </path>
 <path stroke="0" fill="0.753" dash="dotted">
 16 0 0 16 384 652 e
+</path>
+<text matrix="1 0 0 1 -44 -72" transformations="translations" pos="308 720" stroke="black" type="label" width="5.689" height="2.412" depth="1.79" halign="center" valign="center" size="tiny" style="math">x_1</text>
+<text matrix="1 0 0 1 -88 -40" transformations="translations" pos="308 720" stroke="black" type="label" width="5.689" height="2.407" depth="1.72" halign="center" valign="center" size="tiny" style="math">x_2</text>
+<path matrix="0.690335 0 0 0.690335 84.41 150.004" stroke="black" arrow="linear/small">
+208 704 m
+208 768 l
+</path>
+<path matrix="0.51409 0 0 0.51409 103.717 281.855" stroke="black" arrow="linear/small">
+192 720 m
+304 720 l
+</path>
+<text matrix="1 0 0 1 112 -72" transformations="translations" pos="308 720" stroke="black" type="label" width="5.689" height="3.256" depth="1.79" halign="center" valign="center" size="tiny" style="math">\tilde x_1</text>
+<text matrix="1 0 0 1 68 -40" transformations="translations" pos="308 720" stroke="black" type="label" width="5.689" height="3.251" depth="1.72" halign="center" valign="center" size="tiny" style="math">\tilde x_2</text>
+<path matrix="0.752835 0 0 0.752835 227.41 102.004" stroke="black" arrow="linear/small">
+208 704 m
+208 768 l
+</path>
+<path matrix="0.51409 0 0 0.51409 259.717 281.855" stroke="black" arrow="linear/small">
+192 720 m
+304 720 l
 </path>
 </page>
 </ipe>

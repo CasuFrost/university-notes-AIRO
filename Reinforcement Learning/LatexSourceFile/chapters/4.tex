@@ -351,15 +351,17 @@ The backward-view of the $n$-step bootstrapping can be used in practice instead 
         \item right member: Every time the state $s$ is visited (condition verified by the indicator function $\mathbb 1(s_t = s)$), the difference between the theoretical return $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
     \end{itemize}
 \end{boxtheorem}
-\noindent\textit{Proof}:\begin{align}
-&\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) \mathbb 1(s_t = s)\\ 
-=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right) + \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
-=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \sum_{m=t}^{t+n-1} \gamma^{m-t} \delta_m + \lambda^{k-t-1} \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \right] \\
-=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ (1 - \lambda) \sum_{n=m-t+1}^{k-t-1} \lambda^{n-1} + \lambda^{k-t-1} \right] \\
-=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} \gamma^{m-t} \delta_m \left[ \left( \lambda^{m-t} - \lambda^{k-t-1} \right) + \lambda^{k-t-1} \right] \\
-=\alpha & \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m 
-= \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} \mathbb 1(s_t = s) \\
-=\alpha & \sum_{m=0}^{k-1} \delta_m E_m(s) 
+\noindent\textit{Proof}:
+\begin{align}
+&\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) \mathbb 1(s_t = s)
+\\ =& \alpha \sum_{t=0}^{k-1} \mathbb 1(s_t = s)
+\left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right)
++ \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
+=& \alpha \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m
+\end{align}
+using $ G_t^{(n)} - \hat V(s_t) = \textstyle\sum_{m=t}^{t+n-1} \gamma^{m-t}\delta_m$:
+\begin{align}
+= \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} \mathbb 1(s_t = s)
 = \sum_{t=0}^{k-1} \alpha \delta_t E_t(s)
 \end{align}
 \hfill$\blacksquare$\bigskip
@@ -694,7 +696,7 @@ To stabilize Q-learning with deep neural networks, Deep Q-Networks (DQN) combine
     \item \textbf{Target Network:} To prevent oscillations from a shifting target, the update target \[y = r + \gamma \max_{a'} Q(s', a'; \mathbf w^-)\] is computed using a separate target network with frozen parameters $\mathbf w^-$. While the online policy network $Q(s, a;\mathbf  w)$ is updated at every step to minimize $\frac{1}{2}\big(y - Q(s, a;\mathbf w)\big)^2$, the target weights are only periodically synchronized ($\mathbf w^- \leftarrow \mathbf w$).
 \end{itemize}
 
-The training procedure is explained in detail in Algorithm \ref{alg:DQN}.
+\noindent The training procedure is explained in detail in Algorithm \ref{alg:DQN}.
 
 \begin{algorithm}[H]
 \caption{Deep Q-Network (DQN)}\label{alg:DQN}

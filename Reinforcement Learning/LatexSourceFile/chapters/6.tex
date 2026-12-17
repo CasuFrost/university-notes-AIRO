@@ -82,7 +82,7 @@ so the objective function can be rewritten as:
 \begin{equation}\label{objective_2}
     J(\btheta)=\VA_{\tau\sim\rho_\btheta}\underbrace{\left[\sum_{h=0}^{\infty}\gamma^hr_h\right]}_{R(\tau)}=\sum_{\tau}R(\tau)\rho_\btheta(\tau)
 \end{equation}
-where the sum is taken over the set of all possible trajectories (it becomes an integral for continuous spaces). We have to compute the gradient of Equation \eqref{objective_2}:
+where the sum is taken over the set of all possible trajectories (formally speaking, it is an integral). We have to compute the gradient of Equation \eqref{objective_2}:
 \begin{align}
     \nabla_\btheta J(\btheta)&=\nabla_\btheta\sum_\tau
     R(\tau)\rho_\btheta(\tau)\\
