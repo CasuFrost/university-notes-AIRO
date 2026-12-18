@@ -16,7 +16,7 @@ With \textbf{Reinforcement Learning} we mean the process to \textit{learn} what 
 One of the main challenges of reinforcement learning is the exploration-exploitation trade-off. In stochastic tasks, each action must be tried many times, in order to correctly estimate the expected reward.
 \section{Multi-Armed Bandits}\label{bandits}
 One of the main problems in reinforcement learning is to decide when we should continue to explore (collect more information about the environment) or to exploit (use the available information in order to get closer to the goal). 
-We need to \textit{carefully} and \textit{systematically} explore. The \textbf{multi-armed bandits (MAB)}  is a simplified problem that describes the exploration paradigm.\bigskip 
+We need to \textit{carefully} and \textit{systematically} explore. The \textbf{multi-armed bandit (MAB)} problem is a simplified setting that describes the exploration paradigm.\bigskip 
 
 \noindent We have $K$ different arms, that represent the actions that we can perform:\begin{equation}
     a_1,a_2,\dots, a_K
@@ -27,7 +27,7 @@ and a reward $r\in [0,1]$, that is the scalar signal representing a feedback. Ea
         \item observe the reward $r_t\sim \nu_{I_t}$ of the arm $a_{I_t}$.
     \end{enumerate}
 \end{itemize}
-The goal of this process is to minimize the \textbf{opportunity loss}. Assume that the best arm to pull is known ($a^*$), with its mean reward ($\mu^*$):\begin{equation}
+The goal of this process is to minimize the \textbf{opportunity loss}. Let $a^*$ denote the best arm to pull (which is unknown to the learner), and $\mu^*$ its mean reward:\begin{equation}
     \mu^*=\max_{i\in \{1,\dots, K\}}\mu_i.
 \end{equation}
 Consider the total expected reward obtained if we pull the best arm for $T$ rounds:\begin{equation}
@@ -152,6 +152,7 @@ bounds and the regret:\begin{itemize}
     \item the confidence with probability $1-\delta$:\begin{equation}\label{conf_interval}
         | \hat\mu_i^t-\mu_i|\le\sqrt{\frac{\ln(\nicefrac{KT}{\delta})}{N_t(i)}}.
     \end{equation}
+    This bound must hold simultaneously for all the $K$ arms and all the $T$ time steps: a union bound over these $KT$ events in the Hoeffding inequality gives the radius $\sqrt{\ln(\nicefrac{2KT}{\delta})/(2N_t(i))}$, which is upper bounded by the one above whenever $\nicefrac{KT}{\delta}\ge 2$; we use the looser but simpler expression.
 \end{itemize}
 \begin{figure}[H]
     \centering
@@ -160,7 +161,7 @@ bounds and the regret:\begin{itemize}
     \label{img:Hoeffding_multi_new} 
 \end{figure}
 For example, in Figure \ref{img:Hoeffding_multi_new} the confidence interval of arm 2 is wider
-because we didn't tried arm 2 as many times as arm
+because we didn't try arm 2 as many times as arm
 1 and 3. We select the arm with the highest upper confidence bound, and we make an optimistic assumption: the true mean actually corresponds to the upper confidence bound. 
 
 \begin{itemize}
@@ -240,7 +241,7 @@ So:\begin{equation}
 with probability $1-\delta$.
 \hfill$\blacksquare$\bigskip
 
-\noindent We proved that in the UCB algorithm, the regret grows as the square root of the time steps $T$, hence the average regret per-turn becomes:\begin{equation}
+\noindent We proved that in the UCB algorithm, the regret grows as the square root of the time steps $T$, hence the average regret per-round becomes:\begin{equation}
     \frac{\text{Regret}_T}{T} = O\left(\frac{\sqrt{KT \ln(KT/\delta)}}{T}\right) = O\left(\sqrt{\frac{K \ln(KT/\delta)}{T}}\right) = \tilde{O}\left(\sqrt{\frac{K}{T}}\right)
 \end{equation}
 it decays to zero faster than the Explore and Commit algorithm.
@@ -268,22 +269,22 @@ with $\mu(x)$\footnote{
     Formally, we should write $\mu(\{x\})$, since $\mu$ is a measure on $X$.
 } being the probability of sampling the state $x$. \bigskip 
 
-Let $\{\pi^0,\pi^1,\dots,\pi^{T-1}\}$ be the sequence of policies that we learned at each time step from the beginning to $t=T-1$. At the $T$-th iteration, we define the \textbf{regret} as the total expected reward obtained using the optimal policy $\pi^\star$ minus the total expected reward obtained by using our sequence of policies:
+Let $\{\pi^0,\pi^1,\dots,\pi^{T-1}\}$ be the sequence of policies that we learned at each time step from the beginning to $t=T-1$, and let $p_t(\cdot\mid x)$ be the distribution actually used to select the action at time $t$ (the \textit{behavior policy}). If we simply play the learned policy, then $p_t(a\mid x)=\mathbb 1\{a=\pi^t(x)\}$, but when we explore the played action can differ from $\pi^t(x)$ (e.g., it can be sampled uniformly at random). The regret must take into account the actions we actually played, including the exploratory ones. At the $T$-th iteration, we define the \textbf{regret} as the total expected reward obtained using the optimal policy $\pi^\star$ minus the total expected reward obtained with the actions we actually played:
 \begin{equation}
     \text{Regret}_T=T\underset{x\sim\mu}{\mathbb E}\left[
         r(x,\pi^\star(x))
-    \right]- 
-    \sum_{t=0}^{T-1}\underset{x\sim\mu}{\mathbb E}\left[
-        r(x,\pi^t(x))
+    \right]-
+    \sum_{t=0}^{T-1}\underset{x\sim\mu}{\mathbb E}\;\underset{a\sim p_t(\cdot\mid x)}{\mathbb E}\left[
+        r(x,a)
     \right].
 \end{equation}
 We recall that at every time step the states are sampled from the distribution $\mu$ independently from the previous states, hence the explicit value of the regret is
 \begin{equation}
      \text{Regret}_T=T\sum_{x\in X}\mu(x)
         r(x,\pi^\star(x))
-    - 
-    \sum_{t=0}^{T-1}\sum_{x\in X}\mu(x)
-        r(x,\pi^t(x)).
+    -
+    \sum_{t=0}^{T-1}\sum_{x\in X}\mu(x)\sum_{a\in A}p_t(a\mid x)\,
+        r(x,a).
 \end{equation}
 
 \subsection{Explore and Commit}
@@ -389,10 +390,10 @@ with $\mu(i)$ and $\sigma^2(i)$ being the mean and variance of the reward obtain
 \end{axis}
 \end{tikzpicture}
 \end{center}
-Usually, at the beginning we assume as prior knowledge that the mean of all the Gaussians is zero and the standard deviation is 1. In the algorithm we start exploring and trying different actions, sampling the rewards in order to fit the Gaussians with the correct values for the mean and the standard deviation.
-\bigskip 
+In the Bayesian approach, the unknown parameters are treated as random variables, and we place a \textbf{prior} on them: usually, at the beginning, we assume that each unknown mean $\mu(i)$ is distributed as a standard Gaussian $\mathcal N(0,1)$, i.e., before any observation our belief on the mean reward of each action is centered at zero with unit standard deviation. In the algorithm we start exploring and trying different actions, and the observed rewards are used to update our belief on the parameters (the \textbf{posterior}), which becomes more and more concentrated around the true values of the mean and the standard deviation.
+\bigskip
 
-Assume that we have fitted the Gaussians; we can apply the UCB to this case. The best action is the one with the highest upper confidence bound for the reward, i.e. the one maximizing the mean plus an exploration bonus proportional to the standard deviation (which shrinks as the action is selected more often). Let $K$ be the number of actions:
+Given the current estimates of the parameters, we can apply the UCB principle to this case (a fully Bayesian alternative is \textit{Thompson sampling}, which samples a mean from the posterior of each action and plays the action with the highest sampled mean). The best action is the one with the highest upper confidence bound for the reward, i.e. the one maximizing the estimated mean plus an exploration bonus proportional to the standard deviation; the bonus (not the standard deviation itself) shrinks as the action is selected more often. Let $K$ be the number of actions:
 \begin{equation}
     a_t=\operatorname*{arg\,max}_{1\le i \le K}\;\mu_t(i)+\frac{c\,\sigma_t(i)}{\sqrt{N_t(i)}}
 \end{equation}
@@ -400,5 +401,5 @@ where
 \begin{itemize}
     \item $\mu_t(i),\sigma_t(i)$ are the current estimates at time $t$ of the mean and the standard deviation of the distribution of the $i$-th action,
     \item $c$ is an exploration parameter,
-    \item $N_t(i)$ is the total number of times that the $i$-th action has been selected before time $t$ (each action is played once at the beginning, so that $N_t(i)\ge 1$).
+    \item $N_t(i)$ is the total number of times that the $i$-th action has been selected before time $t$ (each action is played at the beginning, so that $N_t(i)\ge 1$; since the sample standard deviation requires at least two observations, in practice either each action is initially played twice, or $\sigma_t(i)$ is initialized with the prior value).
 \end{itemize}
