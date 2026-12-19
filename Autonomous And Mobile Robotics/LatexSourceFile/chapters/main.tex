@@ -2940,3 +2940,645 @@ $U'$ is the potential of the discretized space, then the algorithm is the follow
 \end{figure}
 This algorithm is the discrete version of the gradient descent, this algorithm is resolution complete, it always finds a path if it exists on the discretize space. Its complexity is exponential in the dimension of the configuration space, hence is not suitable for high-dimensional tasks.
 \subsection{Navigation Functions}
+\redText{TODO}
+\chapter{Humanoid Robots}
+\section{Introduction}
+A \textbf{humanoid robot} is a robot with a human-like morphology, typically with a torso, a head, two arms and two legs. Some humanoids have a wheeled base (e.g., Pepper by Aldebaran), in these notes we focus on \textit{bipedal} humanoids. Their arms may carry simple grippers or articulated hands for manipulation and interaction with the environment.\bigskip
+
+\noindent Why should we build humanoid robots?\begin{itemize}
+    \item They can operate in environments designed for humans, and use existing tools and infrastructures.
+    \item Legs provide mobility on uneven terrain, stairs and over obstacles.
+    \item Arms enable manipulation and can provide additional contacts for locomotion (\textit{multicontact motion}).
+    \item The human-like morphology may facilitate the interaction with humans, making the motions of the robot easier to interpret, and in general increasing its acceptance.
+\end{itemize}
+These advantages come at a price: greater mechanical and control complexity, and typically a lower energy efficiency (on flat terrain) with respect to wheeled robots. The same versatility raises a fundamental challenge: coordinating locomotion and manipulation \textit{while maintaining balance}.\bigskip
+
+\noindent Some milestones in the history of humanoid robots are reported in the following table.
+\begin{table}[H]
+    \centering
+    \begin{tabular}{llcccl}
+        \hline
+        \textbf{Year} & \textbf{Robot} & \textbf{Height} & \textbf{Mass} & \textbf{DOFs} & \textbf{Notes} \\
+        \hline
+        1973 & WABOT-1 (Waseda University) & 130 cm & 160 kg & 50 & first full-scale humanoid \\
+        2000 & ASIMO (Honda) & 130 cm & 48 kg & 57 & 2011 version could run and hop \\
+        2008 & NAO (Aldebaran) & 58 cm & 5.5 kg & 25 & RoboCup standard platform \\
+        2008 & iCub (IIT) & 105 cm & 30--33 kg & 53 & open-source, embodied cognition \\
+        2010 & HRP-4 (Kawada/AIST) & 151 cm & 39 kg & 34 & whole-body control research \\
+        2013 & Atlas, hydraulic (Boston Dynamics) & $\sim$150 cm & $\sim$89 kg & 28 & backflips, parkour \\
+        2019 & Digit (Agility Robotics) & 175 cm & 65 kg & 28--30 & logistics \\
+        2024 & G1 (Unitree) & 132 cm & 35 kg & 23--43 & available at DIAG \\
+        2024 & Atlas, electric (Boston Dynamics) & 190 cm & 90 kg & 56 & industrial material handling \\
+        2025 & Figure 03 (Figure) & 173 cm & 61 kg & 30--60 & general-purpose tasks \\
+        \hline
+    \end{tabular}
+\end{table}
+\section{Dynamic Modeling}
+The dynamics of a humanoid robot can be described at different levels of detail. A \textbf{full dynamic model} provides the most complete description of the motion of the system, and can be used for numerical simulation and \textit{whole-body control}, which often relies on instantaneous optimization (e.g., quadratic programming).
+
+\textit{Gait generation} (the planning of the walking motion), on the other hand, typically requires an optimization over a time horizon, which makes the use of the full model computationally too demanding: in this case, we adopt a \textbf{simplified dynamic model}.
+\subsection{Full Dynamic Model}
+The dynamics of the robot can be described by means of the Euler-Lagrange formulation, as for fixed-base manipulators. This also applies to legged robots, provided that we appropriately define their configuration $\q$: the joint angles alone are not sufficient, since the whole robot can still translate and rotate rigidly in the space. To this end, we include in $\q$ the pose of a link of the robot (usually the torso), called the \textbf{floating base}.\bigskip
+
+Let $W$ be the world frame, we describe the pose of the floating base in $W$ with its position and orientation (e.g., Euler angles):\begin{equation}
+    \mathbf p_b=(x_b\quad y_b\quad z_b)^\top,\quad \boldsymbol\phi_b=(\alpha_b\quad\beta_b\quad\gamma_b)^\top
+\end{equation}
+the linear and angular velocities of the base in $W$ are\begin{equation}
+    \dot{\mathbf p}_b=(\dot x_b\quad\dot y_b\quad\dot z_b)^\top,\quad \bomega_b=(\omega_b^x\quad\omega_b^y\quad\omega_b^z)^\top.
+\end{equation}
+Let $\q_j=(q_1\quad\dots\quad q_{n_j})^\top$ be the vector of the joint variables, the configuration $\q$ and the pseudo-velocities $\bnu$ of the humanoid are\begin{equation}
+    \q=\begin{pmatrix}
+        \mathbf p_b\\ \boldsymbol\phi_b\\ \q_j
+    \end{pmatrix}\in\R^{n_j+6},\quad \bnu=\begin{pmatrix}
+        \dot{\mathbf p}_b\\ \bomega_b\\ \dq_j
+    \end{pmatrix}\in\R^{n_j+6}.
+\end{equation}
+In general $\bomega_b\ne\dot{\boldsymbol\phi}_b$, they are related by a kinematic map that depends on the chosen representation of the orientation:\begin{equation}
+    \bomega_b=T(\boldsymbol\phi_b)\dot{\boldsymbol\phi}_b
+\end{equation}
+therefore $\bnu\ne\dq$ and $\dot\bnu\ne\ddq$. The full dynamic model is expressed as\begin{equation}
+    \boxed{M(\q)\dot\bnu+\mathbf n(\q,\bnu)=S\btau+\sum_i J_i^\top(\q)\mathbf f_i}
+\end{equation}
+where:\begin{itemize}
+    \item $M(\q)$ is the inertia matrix of the robot.
+    \item $\mathbf n(\q,\bnu)$ collects the velocity terms (Coriolis and centrifugal) and the gravity terms.
+    \item $\btau\in\R^{n_j}$ is the vector of joint torques, which act directly only on the joint coordinates $\q_j$; the \textit{actuation matrix} $S$ maps $\btau$ to the full vector of generalized forces.
+    \item $\mathbf f_i\in\R^3$ is the $i$-th contact force and $J_i(\q)$ is the geometric Jacobian of the corresponding contact point $\mathbf p_i$ (with $i$ ranging over the number of contacts).
+\end{itemize}
+Surface contacts (e.g., between a foot sole and the ground) are modeled as distributions of elementary point forces, without independent contact moments. If all the joints are independently actuated, we have\begin{equation}
+    S=\begin{pmatrix}
+        \mathcal O_{6\times n_j}\\ I_{n_j}
+    \end{pmatrix}
+\end{equation}
+which clearly shows that a humanoid robot, as any other legged robot, is \textbf{underactuated}: the joint torques do not act directly on the degrees of freedom of the floating base. The robot can move its base only by exploiting the contact forces with the environment.\bigskip
+
+For motion simulation, the dynamic model must be supplemented by a \textit{contact model}, that specifies how the contact forces are determined and how the contacts are established, maintained or lost. For motion generation and control, instead, we typically impose constraints on the contact forces and on the velocities of the contact points, in order to maintain the desired contacts without slipping or detachment.
+\subsection{Simplified Models}
+The full dynamic model of a humanoid robot is very complex, being high-dimensional and strongly nonlinear. A first simplification is to focus on the so-called \textbf{centroidal dynamics}, which provides an exact description of the momentum balance of the robot, but does not describe the motion of the individual links. The centroidal dynamics can be obtained from the full model, or directly from the Newton-Euler equations. Further simplifications are possible under additional assumptions, leading, e.g., to the \textit{linear inverted pendulum} model.
+\section{Centroidal Dynamics}
+The Newton-Euler equations describe the balance of the linear and angular momentum of the robot as a whole. Let $m$ be the total mass of the robot, $\mathbf g$ the gravity acceleration and $\mathbf p_c=(p_c^x\quad p_c^y\quad p_c^z)^\top$ the position of the \textbf{center of mass} (CoM). The \textbf{force balance} (Newton's equation) is\begin{equation}\label{newton_eq}
+    m\ddot{\mathbf p}_c=m\mathbf g+\sum_i\mathbf f_i.
+\end{equation}
+This equation describes the evolution of the \textit{linear momentum} $m\dot{\mathbf p}_c$ of the robot: its time derivative is equal to the sum of all the \textit{external} forces (gravity and contact forces).\bigskip
+
+Now we regard the robot as a system of particles, each one with mass $m_k$, position $\mathbf p_k$ and linear momentum $m_k\dot{\mathbf p}_k$. The \textbf{angular momentum} of the robot about a (possibly moving) reference point $\mathbf p_r$ is\begin{equation}
+    \mathbf L_r=\sum_k(\mathbf p_k-\mathbf p_r)\times m_k\dot{\mathbf p}_k.
+\end{equation}
+We derive the \textbf{moment balance} (Euler's equation) by differentiating $\mathbf L_r$ with respect to time:\begin{equation}
+    \dot{\mathbf L}_r=\sum_k(\dot{\mathbf p}_k-\dot{\mathbf p}_r)\times m_k\dot{\mathbf p}_k+\sum_k(\mathbf p_k-\mathbf p_r)\times m_k\ddot{\mathbf p}_k.
+\end{equation}
+Since $\dot{\mathbf p}_k\times\dot{\mathbf p}_k=\mathbf 0$, the first sum reduces to\begin{equation}
+    -\dot{\mathbf p}_r\times\sum_k m_k\dot{\mathbf p}_k=-m\dot{\mathbf p}_r\times\dot{\mathbf p}_c.
+\end{equation}
+For the second sum, we use Newton's equation for each particle: $m_k\ddot{\mathbf p}_k$ is the sum of the forces acting on the $k$-th particle, which include gravity, possible contact forces with the environment, and \textit{internal forces} due to the interactions with the other particles. Since the internal forces produce zero net moment about any reference point (by the action-reaction principle their contributions cancel out), only gravity and the contact forces contribute to the sum, leading to\begin{equation}
+    \sum_k(\mathbf p_k-\mathbf p_r)\times m_k\mathbf g+\sum_i(\mathbf p_i-\mathbf p_r)\times\mathbf f_i=m(\mathbf p_c-\mathbf p_r)\times\mathbf g+\sum_i(\mathbf p_i-\mathbf p_r)\times\mathbf f_i
+\end{equation}
+where we used $\sum_k m_k\mathbf p_k=m\mathbf p_c$. Combining the two sums we get Euler's equation\begin{equation}
+    \dot{\mathbf L}_r=m(\mathbf p_c-\mathbf p_r)\times\mathbf g+\sum_i(\mathbf p_i-\mathbf p_r)\times\mathbf f_i-m\dot{\mathbf p}_r\times\dot{\mathbf p}_c.
+\end{equation}
+This equation describes the evolution of the angular momentum $\mathbf L_r$ of the robot: its time derivative is equal to the sum of all the external moments about $\mathbf p_r$, plus a term accounting for the motion of $\mathbf p_r$ itself.\bigskip
+
+Now we choose the CoM as reference point ($\mathbf p_r=\mathbf p_c$), so that\begin{equation}
+    \mathbf L_c=\sum_k(\mathbf p_k-\mathbf p_c)\times m_k\dot{\mathbf p}_k.
+\end{equation}
+With this choice, the last term of the moment balance vanishes, since $m\dot{\mathbf p}_c\times\dot{\mathbf p}_c=\mathbf 0$, and also the moment of gravity about the CoM is zero, hence Euler's equation takes the simple form\begin{equation}\label{euler_eq}
+    \dot{\mathbf L}_c=\sum_i(\mathbf p_i-\mathbf p_c)\times\mathbf f_i.
+\end{equation}
+The Newton-Euler equations \eqref{newton_eq} and \eqref{euler_eq}\begin{equation}
+    \boxed{m\ddot{\mathbf p}_c=m\mathbf g+\sum_i\mathbf f_i,\quad \dot{\mathbf L}_c=\sum_i(\mathbf p_i-\mathbf p_c)\times\mathbf f_i}
+\end{equation}
+represent the \textbf{centroidal dynamics} of the robot. They describe \textit{exactly} the evolution of the linear and angular momentum of the robot, without describing the motion of the individual links: conceptually, the robot can be pictured as a single \textit{body with variable inertia}, subject to gravity and to the contact forces.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9,>=stealth]
+        \foreach \dx/\ang/\rx/\ry in {0/20/0.7/1.1, 4/0/0.85/0.85, 8/-25/0.65/1.15}{
+            \begin{scope}[shift={(\dx,0)}]
+                \draw[thick] (-1.3,0)--(1.3,0);
+                \foreach \x in {-1.2,-1.0,...,1.2}{\draw (\x,0)--(\x-0.15,-0.15);}
+                \draw[gray] (-0.8,0)--(0,2.2)--(0.8,0);
+                \draw[thick,fill=gray!15,rotate around={\ang:(0,2.2)}] (0,2.2) ellipse ({\rx} and {\ry});
+                \draw[->,thick,blue!70!black,rotate around={\ang:(0,2.2)}] (0,2.2)--(0.5,2.4);
+                \draw[->,thick,blue!70!black,rotate around={\ang:(0,2.2)}] (0,2.2)--(-0.2,2.75);
+                \filldraw (0,2.2) circle (1.5pt);
+                \draw[->,very thick,red!70!black] (-0.8,0)--(-1.0,1.0);
+                \draw[->,very thick,red!70!black] (0.8,0)--(1.05,1.1);
+            \end{scope}
+        }
+    \end{tikzpicture}
+    \caption{The robot seen as a body with variable inertia subject to the contact forces.}
+\end{figure}
+\section{Zero-Moment Point}
+During walking, we typically want the supporting foot to maintain a \textit{flat contact} with the ground. The foot is \textit{loaded} by the rest of the robot and by gravity: the ground reaction must balance their pitch and roll moments in order to prevent the foot from tilting (e.g., rotating around the toe). To characterize the possibility of such a reaction, we introduce the \textbf{zero-moment point} (ZMP).
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.8,>=stealth]
+        % flat contact
+        \draw[thick] (-0.5,0)--(5,0);
+        \foreach \x in {-0.4,-0.1,...,4.9}{\draw (\x,0)--(\x-0.15,-0.15);}
+        \draw[thick,fill=blue!10] (0.3,0)--(0.3,0.6) to[out=90,in=180] (1.2,0.9)--(1.4,2.2)--(2.0,2.3)--(2.1,1.0) to[out=0,in=150] (4.0,0.6)--(4.2,0)--cycle;
+        \draw[red!70!black,line width=2pt] (0.3,0)--(4.2,0);
+        \node[below,blue!70!black] at (2.25,-0.25) {\footnotesize flat contact};
+        % toe contact
+        \begin{scope}[shift={(7,0)}]
+            \draw[thick] (-0.5,0)--(5,0);
+            \foreach \x in {-0.4,-0.1,...,4.9}{\draw (\x,0)--(\x-0.15,-0.15);}
+            \begin{scope}[rotate around={-25:(4.2,0)}]
+                \draw[thick,fill=blue!10] (0.3,0)--(0.3,0.6) to[out=90,in=180] (1.2,0.9)--(1.4,2.2)--(2.0,2.3)--(2.1,1.0) to[out=0,in=150] (4.0,0.6)--(4.2,0)--cycle;
+            \end{scope}
+            \filldraw[red!70!black] (4.2,0) circle (2pt);
+            \draw[->,thick,red!70!black] (3.6,1.6) arc (110:20:0.8);
+            \node[red!70!black] at (4.9,1.9) {\footnotesize pitch};
+            \node[below,red!70!black] at (3.2,-0.25) {\footnotesize contact at the toe};
+        \end{scope}
+    \end{tikzpicture}
+\end{figure}
+\noindent Consider the \textit{single support} phase (only one foot on the ground) on flat ground, hence the contact points satisfy $p_i^z=0$. The contact forces are \textbf{ground reaction forces}, arising in response to the loads acting on the foot. As before, we model the distributed contact by elementary forces $\mathbf f_i$ acting at points $\mathbf p_i$ on the sole, for example, we may choose the four vertices of a rectangular sole.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=1,>=stealth]
+        \coordinate (p1) at (0,0);
+        \coordinate (p2) at (3,0);
+        \coordinate (p3) at (4,1);
+        \coordinate (p4) at (1,1);
+        \draw[thick,fill=blue!10] (p1)--(p2)--(p3)--(p4)--cycle;
+        \foreach \p/\n in {p1/1,p2/2,p3/3,p4/4}{\filldraw (\p) circle (1.5pt);}
+        \node[below left] at (p1) {$\mathbf p_1$};
+        \node[below] at (p2) {$\mathbf p_2$};
+        \node[right] at (p3) {$\mathbf p_3$};
+        \node[below right] at (p4) {$\mathbf p_4$};
+        \draw[->,thick,red!70!black] (p1)--++(-0.3,1.3) node[above] {$\mathbf f_1$};
+        \draw[->,thick,red!70!black] (p2)--++(0.15,1.6) node[above] {$\mathbf f_2$};
+        \draw[->,thick,red!70!black] (p3)--++(0.2,1.9) node[above] {$\mathbf f_3$};
+        \draw[->,thick,red!70!black] (p4)--++(-0.1,1.6) node[above] {$\mathbf f_4$};
+        \coordinate (pz) at (2.1,0.55);
+        \filldraw[blue!70!black] (pz) circle (1.5pt) node[below] {$\mathbf p_z$};
+        \draw[->,very thick,blue!70!black] (pz)--++(0.0,2.6) node[above] {GRF};
+    \end{tikzpicture}
+    \caption{Elementary contact forces at the vertices of a rectangular sole, and the resultant ground reaction force acting at the ZMP.}
+    \label{zmp_sole}
+\end{figure}
+\noindent The \textbf{ZMP} is the point $\mathbf p_z$ on the ground about which the contact forces produce no pitch or roll moment (assuming $\sum_i f_i^z>0$):\begin{equation}\label{zmp_def}
+    \boxed{\sum_i(\mathbf p_i-\mathbf p_z)\times\mathbf f_i=\mu_z\mathbf e_z}
+\end{equation}
+where $\mathbf e_z=(0\quad 0\quad 1)^\top$ and $\mu_z$ is the residual yaw moment (the moment around the vertical axis). As far as the pitch and roll moment balance is concerned, we can think that the \textit{resultant ground reaction force} (GRF) acts at $\mathbf p_z$, as shown in Figure \ref{zmp_sole}.\bigskip
+
+For given loads acting on the foot, maintaining a stationary flat contact requires a specific ground reaction \textit{wrench} (force + moment). Assuming that the vertical (normal) component of the required force is positive, this wrench can be represented by a GRF acting at a point $\mathbf p_z^*$ on the ground (plus a residual yaw moment). We call $\mathbf p_z^*$ the \textbf{required ZMP}: if the required wrench is realized by the contact forces, the actual ZMP satisfies $\mathbf p_z=\mathbf p_z^*$. However, not every required wrench can be realized, since the ground can \textit{push} but cannot \textit{pull} the foot. Consider, for illustration, only the sagittal plane: if $\mathbf p_z^*$ is inside the sole, the moment balance ($\mathbf p_z=\mathbf p_z^*$) is possible, if it is outside, the GRF cannot be placed in $\mathbf p_z^*$, hence $\mathbf p_z\ne\mathbf p_z^*$ and the flat contact can't be maintained under the given loads: a tilting moment arises.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.8,>=stealth]
+        \draw[thick] (-0.5,0)--(5,0);
+        \foreach \x in {-0.4,-0.1,...,4.9}{\draw (\x,0)--(\x-0.15,-0.15);}
+        \draw[thick,fill=blue!10] (0.3,0)--(0.3,0.6) to[out=90,in=180] (1.2,0.9)--(1.4,2.2)--(2.0,2.3)--(2.1,1.0) to[out=0,in=150] (4.0,0.6)--(4.2,0)--cycle;
+        \draw[->,very thick,blue!70!black] (2.8,4)--(2.8,2.6);
+        \draw[dashed,blue!70!black] (2.8,2.6)--(2.8,0);
+        \node[blue!70!black,above] at (2.8,4) {\footnotesize equivalent normal load};
+        \filldraw[red!70!black] (2.8,0) circle (2pt) node[below left] {$\mathbf p_z$};
+        \draw[->,very thick,red!70!black] (2.8,0)--(2.8,1.9) node[right] {\footnotesize GRF};
+        \node[below,blue!70!black] at (2.25,-0.5) {\footnotesize moment balance possible};
+        \begin{scope}[shift={(7,0)}]
+            \draw[thick] (-0.5,0)--(6,0);
+            \foreach \x in {-0.4,-0.1,...,5.9}{\draw (\x,0)--(\x-0.15,-0.15);}
+            \draw[thick,fill=blue!10] (0.3,0)--(0.3,0.6) to[out=90,in=180] (1.2,0.9)--(1.4,2.2)--(2.0,2.3)--(2.1,1.0) to[out=0,in=150] (4.0,0.6)--(4.2,0)--cycle;
+            \draw[->,very thick,blue!70!black] (5.2,4)--(5.2,2.6);
+            \draw[dashed,blue!70!black] (5.2,2.6)--(5.2,0);
+            \node[blue!70!black,above] at (5.2,4) {\footnotesize equivalent normal load};
+            \draw[blue!70!black,fill=white] (5.2,0) circle (2pt) node[below right] {$\mathbf p_z^*$};
+            \filldraw[red!70!black] (4.2,0) circle (2pt) node[below left] {$\mathbf p_z$};
+            \draw[->,very thick,red!70!black] (4.2,0)--(4.2,1.9) node[right] {\footnotesize GRF};
+            \draw[->,thick,red!70!black] (3.2,1.4) arc (120:30:0.9);
+            \node[red!70!black] at (3.3,2.3) {\footnotesize tilting moment};
+            \node[below,red!70!black] at (2.5,-0.5) {\footnotesize moment balance impossible};
+        \end{scope}
+    \end{tikzpicture}
+\end{figure}
+\subsection{Computing the ZMP}
+Let us compute the position $\mathbf p_z$ of the ZMP. On flat ground we have $p_i^z=p_z^z=0$, expanding the cross product in the definition \eqref{zmp_def} we get\begin{equation}
+    \sum_i\begin{pmatrix}
+        (p_i^y-p_z^y)f_i^z\\
+        -(p_i^x-p_z^x)f_i^z\\
+        (p_i^x-p_z^x)f_i^y-(p_i^y-p_z^y)f_i^x
+    \end{pmatrix}=\mu_z\mathbf e_z.
+\end{equation}
+The first two equations determine the ZMP\begin{align}
+    \sum_i(p_i^y-p_z^y)f_i^z&=0\\
+    \sum_i(p_i^x-p_z^x)f_i^z&=0
+\end{align}
+while the third gives the residual yaw moment $\mu_z$. We denote with the superscript $x/y$ the subvector of the horizontal components, e.g., $\mathbf p_z^{x/y}=(p_z^x\quad p_z^y)^\top$. The first two equations can be written as\begin{equation}
+    \mathbf p_z^{x/y}\sum_i f_i^z=\sum_i\mathbf p_i^{x/y}f_i^z
+\end{equation}
+hence, the position of the ZMP on flat ground is\begin{equation}\label{zmp_pos}
+    \boxed{\mathbf p_z^{x/y}=\frac{\sum_i\mathbf p_i^{x/y}f_i^z}{\sum_i f_i^z}}.
+\end{equation}
+\begin{itemize}
+    \item This expression requires a positive total normal force $\sum_i f_i^z>0$: when the robot is in flight (e.g., while running or jumping) the ZMP is undefined.
+    \item The ZMP depends only on the normal components $f_i^z$ of the contact forces.
+\end{itemize}
+Denoting by $f_z=\sum_i f_i^z$ the total normal force, we can rewrite Equation \eqref{zmp_pos} as\begin{equation}
+    \mathbf p_z^{x/y}=\sum_i\mathbf p_i^{x/y}\frac{f_i^z}{f_z}.
+\end{equation}
+The contacts are \textbf{unilateral}: the ground can push but cannot pull the foot, hence $f_i^z\ge 0$, and therefore\begin{equation}
+    \frac{f_i^z}{f_z}\ge0,\quad \sum_i\frac{f_i^z}{f_z}=1.
+\end{equation}
+This means that the ZMP is a \textit{convex combination} of the contact points: it must lie in their convex hull, called the \textbf{support polygon} (SP). For a convex sole and suitable contact points (e.g., its vertices), the \textit{single-support} polygon is the sole itself.\begin{itemize}
+    \item To maintain flat contact under the given loads, $\mathbf p_z^*$ must lie within the sole.
+    \item An interior ZMP leaves a margin against tipping about any edge.
+    \item When the ZMP is at an edge, the normal forces away from it vanish: the foot is at the \textit{tipping limit}.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9]
+        \draw[thick,fill=red!8] (0,0) rectangle (4,2);
+        \draw[red!70!black,line width=2pt] (4,0)--(4,2);
+        \filldraw[red!70!black] (2.4,1.1) circle (2pt) node[below left] {$\mathbf p_z$};
+        \draw[dashed,blue!70!black] (2.4,1.1)--(4,1.1);
+        \node[above,blue!70!black] at (3.2,1.1) {\scriptsize margin to toe};
+        \node[below,blue!70!black] at (2,-0.1) {\footnotesize interior ZMP};
+        \begin{scope}[shift={(6,0)}]
+            \draw[thick,fill=red!8] (0,0) rectangle (4,2);
+            \draw[red!70!black,line width=2pt] (4,0)--(4,2);
+            \filldraw[red!70!black] (4,1.1) circle (2pt) node[left] {$\mathbf p_z$};
+            \node[below,red!70!black] at (2,-0.1) {\footnotesize ZMP at the toe edge};
+        \end{scope}
+    \end{tikzpicture}
+\end{figure}
+\noindent In \textbf{double support} (both feet on the ground), the sums defining the ZMP include the elementary forces acting on both feet. Let $\mathbf p_{z,l}$ and $\mathbf p_{z,r}$ be the individual ZMPs of the left and right foot, and $f_l^z$, $f_r^z$ the respective total normal forces (assumed to be positive). Grouping the terms associated with each foot in Equation \eqref{zmp_pos} gives\begin{equation}
+    \mathbf p_z=\frac{f_l^z\mathbf p_{z,l}+f_r^z\mathbf p_{z,r}}{f_l^z+f_r^z}
+\end{equation}
+i.e., the overall ZMP lies on the segment joining the two individual ZMPs. In double support, the support polygon is the convex hull of the two foot soles, so the overall ZMP can lie outside both soles, but not outside the SP.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9]
+        \coordinate (L1) at (0,0); \coordinate (L2) at (1.2,0); \coordinate (L3) at (1.2,2.2); \coordinate (L4) at (0,2.2);
+        \coordinate (R1) at (3.2,1.4); \coordinate (R2) at (4.4,1.4); \coordinate (R3) at (4.4,3.6); \coordinate (R4) at (3.2,3.6);
+        \fill[red!8] (L1)--(L2)--(R2)--(R3)--(R4)--(L4)--cycle;
+        \draw[dashed,red!70!black,thick] (L1)--(L2)--(R2)--(R3)--(R4)--(L4)--cycle;
+        \draw[thick,fill=blue!10] (L1)--(L2)--(L3)--(L4)--cycle;
+        \draw[thick,fill=blue!10] (R1)--(R2)--(R3)--(R4)--cycle;
+        \coordinate (zl) at (0.6,0.8); \coordinate (zr) at (3.8,2.9);
+        \draw[dashed,blue!70!black,thick] (zl)--(zr);
+        \filldraw[blue!70!black] (zl) circle (2pt) node[above] {$\mathbf p_{z,l}$};
+        \filldraw[blue!70!black] (zr) circle (2pt) node[above] {$\mathbf p_{z,r}$};
+        \filldraw[red!70!black] (2.04,1.745) circle (2pt) node[below right] {$\mathbf p_z$};
+        \node[below] at (0.6,0) {\footnotesize left foot};
+        \node[right] at (4.4,2.0) {\footnotesize right foot};
+        \node[red!70!black,above] at (2.2,3.6) {\footnotesize support polygon};
+    \end{tikzpicture}
+\end{figure}
+\noindent For a positive required normal load, any required ZMP in the SP can be realized by nonnegative normal forces.\bigskip
+
+In flat-foot gait generation, the required ZMP must remain inside the support polygon. This condition is \textit{necessary but not sufficient} for dynamic balance: for example, the actuators of the robot may not be able to generate the required torques. More precisely, we are interested in:\begin{itemize}
+    \item \textbf{Feasibility}: alongside the ZMP condition, friction constraints, torque bounds and joint limits must also be satisfied \textit{at this time instant}.
+    \item \textbf{Viability}: a control law exists that maintains feasibility \textit{over time}.
+\end{itemize}
+For example, a large CoM velocity (due, e.g., to a push) may require the robot to take a step \textit{now}, even if the ZMP is inside the SP and all the constraints are currently satisfied. To generate sustained balanced motions, we need a dynamic model that relates the motion of the CoM to the ZMP.
+\section{ZMP-CoM Dynamics}
+We go back to the moment balance equation \eqref{euler_eq}\begin{equation}
+    \dot{\mathbf L}_c=\sum_i(\mathbf p_i-\mathbf p_c)\times\mathbf f_i
+\end{equation}
+and we bring the ZMP into play by replacing $\mathbf p_i-\mathbf p_c$ with $(\mathbf p_i-\mathbf p_z)-(\mathbf p_c-\mathbf p_z)$, obtaining\begin{equation}
+    \dot{\mathbf L}_c=\underbrace{\sum_i(\mathbf p_i-\mathbf p_z)\times\mathbf f_i}_{\mu_z\mathbf e_z}-(\mathbf p_c-\mathbf p_z)\times\sum_i\mathbf f_i
+\end{equation}
+where we used the defining property \eqref{zmp_def} of $\mathbf p_z$. From Newton's equation \eqref{newton_eq} we have $\sum_i\mathbf f_i=m(\ddot{\mathbf p}_c-\mathbf g)$, substituting it in the last equation we get\begin{equation}\label{zmp_com_3d}
+    \dot{\mathbf L}_c=\mu_z\mathbf e_z-m(\mathbf p_c-\mathbf p_z)\times(\ddot{\mathbf p}_c-\mathbf g).
+\end{equation}
+On flat ground it is $p_z^z=0$ and $\mathbf g=(0\quad0\quad-g)^\top$, the horizontal components of $\dot{\mathbf L}_c$ are then\begin{align}
+    \dot L_c^x&=-m(p_c^y-p_z^y)(\ddot p_c^z+g)+mp_c^z\ddot p_c^y\\
+    \dot L_c^y&=m(p_c^x-p_z^x)(\ddot p_c^z+g)-mp_c^z\ddot p_c^x.
+\end{align}
+Note that the residual yaw moment $\mu_z$ does not affect these two equations. For $p_c^z>0$, we can solve for the horizontal acceleration of the CoM, obtaining the CoM dynamics in terms of the ZMP:\begin{align}
+    \ddot p_c^x&=\frac{\ddot p_c^z+g}{p_c^z}(p_c^x-p_z^x)-\frac{\dot L_c^y}{mp_c^z}\\
+    \ddot p_c^y&=\frac{\ddot p_c^z+g}{p_c^z}(p_c^y-p_z^y)+\frac{\dot L_c^x}{mp_c^z}.
+\end{align}
+Finally, the \textbf{ZMP-CoM dynamics} can be written in compact form as\begin{equation}\label{zmp_com}
+    \boxed{\ddot{\mathbf p}_c^{x/y}=\frac{\ddot p_c^z+g}{p_c^z}\left(\mathbf p_c^{x/y}-\mathbf p_z^{x/y}\right)+\frac{1}{mp_c^z}R\dot{\mathbf L}_c^{x/y}}
+\end{equation}
+where $R$ is a $\pi/2$ rotation matrix\begin{equation}
+    R=\begin{pmatrix}
+        0&-1\\1&0
+    \end{pmatrix}.
+\end{equation}
+\section{Linear Inverted Pendulum}
+Equation \eqref{zmp_com} is still nonlinear, we introduce two simplifying assumptions, which are reasonable for walking on flat ground at a normal pace:\begin{enumerate}
+    \item The height of the CoM is \textit{constant}: $p_c^z=h$, hence $\ddot p_c^z=0$.
+    \item The rate of the horizontal angular momentum is \textit{zero}: $\dot{\mathbf L}_c^{x/y}=\mathbf 0$.
+\end{enumerate}
+Under these assumptions, the CoM dynamics is the same as that of a \textbf{linear inverted pendulum} (LIP): a point mass at the CoM with a massless \textit{telescopic} leg in contact with the ground at the ZMP. In fact, for a point mass located at the CoM we have $\mathbf L_c=\mathbf 0$, hence $\dot{\mathbf L}_c^{x/y}=\mathbf 0$. The latter implies (by Equation \eqref{zmp_com_3d}) that the GRF is directed along the line that joins the ZMP and the CoM, which can be realized by a massless leg connecting the ZMP to the CoM. The length of the leg varies so as to maintain a constant CoM height $p_c^z=h$, resulting in a \textit{linear} dynamic equation, without the need of a small-angle approximation (as it would be for a classical inverted pendulum with a rigid leg).
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=1,>=stealth]
+        \draw[thick] (-1,0)--(5,0);
+        \foreach \x in {-0.9,-0.6,...,4.9}{\draw (\x,0)--(\x-0.15,-0.15);}
+        \draw[dashed,gray] (-1,2.5)--(5,2.5) node[right] {$h$};
+        \foreach \zx/\cx in {0.5/-0.3, 2/2.4, 3.6/4.4}{
+            \draw[very thick,green!50!black] (\zx,0)--(\cx,2.5);
+            \filldraw[fill=gray!40,draw=black] (\cx,2.5) circle (5pt);
+            \filldraw[blue!70!black] (\zx,0) circle (1.5pt);
+        }
+        \node[below] at (2,0) {$\mathbf p_z$};
+        \node[above] at (2.4,2.7) {$\mathbf p_c$};
+        \draw[->,thick,red!70!black] (2.4,2.5)--(3.0,2.5) node[above] {$\ddot{\mathbf p}_c^{x/y}$};
+    \end{tikzpicture}
+    \caption{Linear inverted pendulum: the CoM moves at constant height on a massless telescopic leg in contact with the ground at the ZMP.}
+\end{figure}
+\noindent With these assumptions, the ZMP-CoM dynamics \eqref{zmp_com} simplifies to the \textbf{Linear Inverted Pendulum} dynamics\begin{equation}
+    \boxed{\ddot{\mathbf p}_c^{x/y}=\eta^2\left(\mathbf p_c^{x/y}-\mathbf p_z^{x/y}\right),\quad \eta=\sqrt{\frac{g}{h}}}.
+\end{equation}
+\begin{itemize}
+    \item The ZMP \textit{pushes away} the CoM, with an acceleration proportional to their horizontal separation.
+    \item The LIP is \textbf{unstable} in open-loop: for a fixed ZMP, the equilibrium of the CoM above it is unstable (the eigenvalues of the system are $\pm\eta$).
+    \item In this model, the ZMP is a \textit{virtual input}, that has to be realized through the contact forces and, ultimately, through the joint torques.
+\end{itemize}
+\section{Locomotion Architectures}
+The \textbf{locomotion problem} is the following: given a \textit{goal} and some information about the \textit{environment}, generate and execute a motion of the humanoid. Unlike conventional wheeled mobile robots, humanoids achieve motion by \textit{establishing} and \textit{breaking} contacts with the environment. Hence, we must choose a sequence of contacts, and generate a motion that is compatible with those contacts, with the dynamics of the robot and with the physical constraints to which the robot is subject. This is a complex process that involves decisions at different spatial and temporal scales.\bigskip
+
+In human walking the foot-ground contact changes during the gait cycle (heel strike, toe off, swing phase, \dots). In \textit{flat-foot walking}, humanoids typically alternate only two phases:\begin{itemize}
+    \item \textbf{Single support} (SS): only one foot is in contact with the ground, while the other one (the \textit{swing foot}) moves towards the next placement. The support polygon is the sole of the support foot.
+    \item \textbf{Double support} (DS): both feet are in contact with the ground, the support polygon is the convex hull of the two soles.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.8]
+        \foreach \i/\lx/\rx/\lc/\rc/\lab in {0/0/0.9/1/1/DS, 1/2.6/3.5/1/0/SS, 2/5.2/6.1/1/1/DS, 3/7.8/8.7/0/1/SS}{
+            % left foot is lower, right foot upper; \lc/\rc = 1 if foot in contact
+            \ifnum\i=0
+                \fill[red!10] (\lx,0)--(\lx+0.6,0)--(\rx+0.6,1.2)--(\rx+0.6,2.4)--(\rx,2.4)--(\lx,1.2)--cycle;
+                \draw[dashed,red!70!black] (\lx,0)--(\lx+0.6,0)--(\rx+0.6,1.2)--(\rx+0.6,2.4)--(\rx,2.4)--(\lx,1.2)--cycle;
+            \fi
+            \ifnum\i=2
+                \fill[red!10] (\lx,0)--(\lx+0.6,0)--(\lx+0.6,1.2)--(\rx+0.6,1.8)--(\rx+0.6,3.0)--(\rx,3.0)--(\rx,1.8)--(\lx,1.2)--cycle;
+                \draw[dashed,red!70!black] (\lx,0)--(\lx+0.6,0)--(\lx+0.6,1.2)--(\rx+0.6,1.8)--(\rx+0.6,3.0)--(\rx,3.0)--(\rx,1.8)--(\lx,1.2)--cycle;
+            \fi
+            \node at (\lx+0.75,-0.5) {\footnotesize\lab};
+        }
+        % phase 0: DS, left back, right forward
+        \draw[thick,fill=blue!15] (0,0) rectangle (0.6,1.2);
+        \draw[thick,fill=blue!15] (0.9,1.2) rectangle (1.5,2.4);
+        % phase 1: SS on right, left swinging
+        \draw[thick,fill=red!15] (3.5,1.2) rectangle (4.1,2.4);
+        \draw[thick,dashed] (2.6,0.6) rectangle (3.2,1.8);
+        % phase 2: DS, left forward
+        \draw[thick,fill=blue!15] (5.2,0) rectangle (5.8,1.2);
+        \draw[thick,fill=blue!15] (6.1,1.8) rectangle (6.7,3.0);
+        % phase 3: SS on left, right swinging
+        \draw[thick,fill=red!15] (7.8,1.0) rectangle (8.4,2.2);
+        \draw[thick,dashed] (8.7,0.2) rectangle (9.3,1.4);
+    \end{tikzpicture}
+    \caption{Alternating double and single support phases (the dashed footprint is the swing foot). In SS the support polygon is the sole of the support foot.}
+\end{figure}
+\noindent The locomotion problem can be decomposed in four subproblems, at decreasing levels of abstraction:
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum width=3.6cm,minimum height=0.7cm},>=stealth,node distance=0.45cm]
+        \node[box] (nav) {navigation};
+        \node[box,below=of nav] (fp) {footstep planning};
+        \node[box,below=of fp] (gg) {gait generation};
+        \node[box,below=of gg] (wbc) {whole-body control};
+        \draw[->] (nav)--(fp); \draw[->] (fp)--(gg); \draw[->] (gg)--(wbc);
+        \node[right=0.5cm of nav,anchor=west] {\small where should the robot go?};
+        \node[right=0.5cm of fp,anchor=west] {\small where and when should it step?};
+        \node[right=0.5cm of gg,anchor=west] {\small how should the body and the feet move?};
+        \node[right=0.5cm of wbc,anchor=west] {\small which joint commands are needed?};
+    \end{tikzpicture}
+\end{figure}
+\noindent These subproblems need not be separate modules, and perception and state estimation provide the \textit{feedback} needed for planning and control at the different levels. One can combine or separate these subproblems in different ways, we will discuss three representative approaches:\begin{enumerate}
+    \item Architectures based on \textbf{end-to-end learning}.
+    \item Architectures using \textbf{whole-body predictive control}.
+    \item \textbf{Hierarchical} architectures using a \textit{simplified dynamic model} for gait generation.
+\end{enumerate}
+\subsection{End-to-End Learning}
+In this architecture, a \textit{learned policy} maps directly the goal (or a high-level command, e.g., a desired velocity) and the observations to the commands for the robot.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum height=0.8cm,inner sep=6pt},>=stealth]
+        \node (goal) {\small goal / command};
+        \node[box,right=0.8cm of goal] (pol) {learned policy};
+        \node[box,right=1.2cm of pol] (rob) {robot + joint control};
+        \node[below=0.6cm of pol] (obs) {\small observations};
+        \draw[->] (goal)--(pol); \draw[->] (pol)--(rob);
+        \draw[->,dashed] (rob.south) |- (obs.east);
+        \draw[->,dashed] (obs)--(pol);
+    \end{tikzpicture}
+\end{figure}
+\noindent The policy is typically learned using \textit{reinforcement learning} or \textit{imitation learning}. Footstep selection and gait generation need not be explicit planning problems: they \textit{emerge} from the execution of the learned policy. The joint commands generated by the policy may be torques, or position/velocity references for low-level joint controllers.\bigskip
+
+The training typically uses a simulator of the full-body dynamics, including contacts and actuators: the policy acts on the simulator, which returns the observations, the experience and the rewards to the RL algorithm, which in turn updates the policy.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum height=0.8cm,inner sep=6pt,align=center},>=stealth]
+        \node[box,minimum width=2.8cm] (pol) {policy};
+        \node[box,right=3cm of pol] (sim) {physics simulator\\(full dynamic model)};
+        \path (pol) -- (sim) coordinate[midway] (mid);
+        \node[box,below=1cm of mid] (rl) {RL algorithm};
+        \draw[->] ([yshift=4pt]pol.east)--node[above]{\small action}([yshift=4pt]sim.west);
+        \draw[->,dashed] ([yshift=-4pt]sim.west)--node[below]{\small observations}([yshift=-4pt]pol.east);
+        \draw[->] (sim.south) |- node[pos=0.25,right,align=left]{\small experience\\\small and rewards} (rl.east);
+        \draw[->] (rl.west) -| node[pos=0.75,left,align=right]{\small policy\\\small update} (pol.south);
+    \end{tikzpicture}
+\end{figure}
+\noindent Some remarks:\begin{itemize}
+    \item Randomizing the parameters of the robot and of the terrain (\textit{domain randomization}) can facilitate the sim-to-real transfer.
+    \item No explicit dynamic model is needed at execution time!
+    \item The learned policy can use both \textit{proprioception} and \textit{exteroception} to adapt the motion, for example, it can avoid obstacles while reacting to deviations from the desired body motion.
+    \item Important challenges include the generalization to new tasks and environments, and the \textbf{sim-to-real gap} (the differences between simulation and reality).
+    \item The satisfaction of physical constraints and balance requirements is typically \textit{encouraged} through reward terms in reinforcement learning. This \textit{does not guarantee} their satisfaction during execution, especially in situations not encountered during training: model-based safety mechanisms may be necessary.
+\end{itemize}
+\subsection{Whole-Body Predictive Control}
+In this architecture, the control problem is formulated as an optimization problem over a \textit{finite time horizon}, whose decision variables are the joint torques over the horizon. The \textit{full dynamic model}, including the contact dynamics, is used to predict the motion of the robot starting from the current state, for a given sequence of joint torques.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum height=0.8cm,inner sep=6pt,align=center},>=stealth]
+        \node (goal) {\small goal / contact plan};
+        \node[box,right=0.8cm of goal] (mpc) {whole-body MPC\\(full dynamic model)};
+        \node[box,right=1.2cm of mpc] (rob) {robot (+ tracking)};
+        \node[below=0.6cm of mpc] (obs) {\small state estimate};
+        \draw[->] (goal)--(mpc); \draw[->] (mpc)--(rob);
+        \draw[->,dashed] (rob.south) |- (obs.east);
+        \draw[->,dashed] (obs)--(mpc);
+    \end{tikzpicture}
+\end{figure}
+\noindent The cost function expresses the motion \textit{objectives}, while the constraints account for \textit{limitations} and \textit{conditions}. The scheme works as follows:\begin{itemize}
+    \item At each control instant, solve the optimization problem and apply only the \textit{first} control action.
+    \item At the next control instant, solve the problem again using the new state (estimate) and shifting the prediction horizon forward (\textit{receding horizon}).
+\end{itemize}
+This strategy is called \textbf{model predictive control} (MPC). To reduce the computational complexity, the contact sequence may be prescribed in advance by a footstep planner, or, in more general formulations, the contact locations and timings can also be optimized together with the control sequence.\bigskip
+
+These architectures are potentially suitable for highly dynamic motions (e.g., running and jumping). However, optimizing over the full robot dynamics is computationally demanding: we typically get a \textit{nonlinear} MPC (NMPC) problem, which is generally \textit{nonconvex}. A good initial guess, \textit{warm-starting} the optimization with the previous solution, and especially an efficient formulation can be crucial. Long-term navigation (e.g., reaching a far goal) may still require a separate planner.
+\subsection{Hierarchical Model-Based Architecture}
+This architecture separates the subproblems in a cascade of modules:
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum height=1cm,inner sep=5pt,align=center},>=stealth]
+        \node[box] (fp) {footstep\\planner};
+        \node[box,right=0.7cm of fp] (gg) {gait generator\\(simplified model)};
+        \node[box,right=0.7cm of gg] (wbc) {whole-body\\controller};
+        \node[box,right=0.7cm of wbc] (rob) {robot};
+        \node[above=0.5cm of fp] (goal) {\small goal / map};
+        \node[below=0.9cm of gg] (se) {\small state estimate};
+        \draw[->] (goal)--(fp); \draw[->] (fp)--(gg); \draw[->] (gg)--(wbc); \draw[->] (wbc)--(rob);
+        \draw[->,dashed] (rob.south) |- (se.east);
+        \draw[->,dashed] (se.west) -| (fp.south);
+        \draw[->,dashed] (se.north)--(gg.south);
+        \draw[->,dashed] (se.east -| wbc.south)--(wbc.south);
+    \end{tikzpicture}
+\end{figure}
+\begin{itemize}
+    \item A \textbf{footstep planning} module provides a sequence of desired contacts (with timing).
+    \item The \textbf{gait generator} uses a \textit{simplified dynamic model} (e.g., the LIP) to generate balanced reference motions on such contacts.
+    \item The \textbf{whole-body controller} (WBC) uses the \textit{full model} to track these references.
+\end{itemize}
+The prediction over a time horizon is more \textit{efficient} with a simplified dynamic model. The full dynamic model is still used in the WBC, but only in an \textit{instantaneous} optimization problem (typically a QP). The effectiveness of the architecture depends on the validity of the simplified model and on the feasibility of tracking the references.\bigskip
+
+\noindent\textbf{Whole-body control}: In the hierarchical architecture (and possibly in the second one), a whole-body controller is used to track the reference trajectories generated at the higher level. The tracking \textit{tasks} may concern the CoM, the swing foot, the torso orientation or other body parts. The joint torques are computed at each control cycle by \textit{constrained optimization} using the full robot dynamics. The objective is to track the references as accurately as possible while satisfying the physical constraints, \textit{not} to plan the future sequence of contacts.
+\subsection{Comparison of the Architectures}
+\begin{itemize}
+    \item \textbf{End-to-end learning}: the full dynamic model is used \textit{off-line} for training in simulation, the learned policy directly computes the joint commands during execution.
+    \item \textbf{Whole-body MPC}: motion and control are optimized \textit{online} over a horizon using the full dynamic model.
+    \item \textbf{Hierarchical}: gait generation uses a simplified dynamic model for prediction, whereas the instantaneous whole-body control uses the full dynamic model.
+\end{itemize}
+All the architectures must select suitable contacts, explicitly or implicitly. An explicit footstep planner is particularly useful for long-range navigation, obstacles and uneven terrain. Footstep planning can be performed separately, or in conjunction with gait generation to account for the dynamics. In the following, we discuss a \textit{geometric} version of the footstep planning problem.
+\section{Footstep Planning}
+The \textbf{footstep planning} problem is the following: given the initial stance, a goal and a description of the terrain, find a sequence of feasible foot placements. On flat ground a foot pose is specified by\begin{equation}
+    \q_f=(x\quad y\quad\theta)^\top
+\end{equation}
+with $\theta$ being its yaw angle. For alternating steps, a footstep plan specifies the successive poses and the identity of the landing foot. A \textit{timed} plan also specifies the touchdown times and the contact phases.\bigskip
+
+We denote the $k$-th foot placement by $(\q_{f,k},s_k)$, where $s_k\in\{L,R\}$ identifies the foot. In alternating walking we have $s_{k+1}\ne s_k$. Note that the plan defines the support regions, but not the trajectories of the CoM or of the swing foot.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9,>=stealth]
+        \draw[->,gray] (-0.5,0)--(10,0) node[right] {\footnotesize walking direction};
+        \foreach \k/\x in {0/0,2/3,4/6,6/9}{
+            \draw[thick,fill=blue!15,rounded corners=1pt] (\x-0.4,0.35) rectangle (\x+0.4,0.75);
+            \node[above] at (\x,0.75) {$\k$};
+        }
+        \foreach \k/\x in {1/1.5,3/4.5,5/7.5}{
+            \draw[thick,fill=red!15,rounded corners=1pt] (\x-0.4,-0.35) rectangle (\x+0.4,-0.75);
+            \node[below] at (\x,-0.75) {$\k$};
+        }
+        \node[blue!70!black,left] at (-0.5,0.55) {\footnotesize left foot};
+        \node[red!70!black,left] at (-0.5,-0.55) {\footnotesize right foot};
+    \end{tikzpicture}
+\end{figure}
+\subsection{Constraints on Foot Placements}
+A foot placement must satisfy several constraints:\begin{itemize}
+    \item \textbf{Reachability}: the relative position and orientation of the feet must be compatible with the kinematics of the robot.
+    \item \textbf{Terrain}: the entire foot sole must fit on a suitable support surface.
+    \item \textbf{Collision avoidance}: the swing foot and the rest of the robot must be able to move without collisions.
+\end{itemize}
+These conditions may be approximated during planning using conservative step bounds and simplified geometry.\bigskip
+
+Reachability is naturally expressed by \textbf{relative step constraints}: we express the next pose relative to the support foot\begin{equation}
+    \Delta\mathbf p_f=R(-\theta_k)\begin{pmatrix}
+        x_{k+1}-x_k\\ y_{k+1}-y_k
+    \end{pmatrix},\quad \Delta\theta_f=\theta_{k+1}-\theta_k
+\end{equation}
+where $R(-\theta_k)$ is the planar rotation matrix of angle $-\theta_k$, so that $\Delta\mathbf p_f$ is the displacement expressed in the frame of the support foot. The admissible relative steps $(\Delta\mathbf p_f,\Delta\theta_f)$ depend on the support side: for example, if the support foot is the right one, the left foot must land at a positive lateral offset (and vice versa). The admissible set is typically a bounded region (e.g., a box) in the frame of the support foot.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9,>=stealth]
+        \draw[->] (0,0)--(5,0) node[below] {$x$};
+        \draw[->] (0,0)--(0,3.2) node[left] {$y$};
+        \draw[thick,fill=red!40] (-0.5,-0.25) rectangle (0.5,0.25);
+        \node[below,red!70!black] at (0,-0.3) {\footnotesize support foot};
+        \foreach \x in {1.5,2.6}{\foreach \y in {1.0,1.7,2.4}{
+            \draw[thick,fill=blue!25] (\x-0.45,\y-0.22) rectangle (\x+0.45,\y+0.22);
+        }}
+        \draw[dashed,thick] (1.5,1.0) rectangle (2.6,2.4);
+        \node[blue!70!black,anchor=west] at (0.9,3.0) {\footnotesize candidate left-foot placements};
+    \end{tikzpicture}
+    \caption{Admissible placements of the left foot relative to a right support foot (the dashed box is the admissible region for the foot center).}
+\end{figure}
+\subsection{Discrete Footstep Planning}
+The first approach is to discretize the problem:\begin{itemize}
+    \item Choose a finite set of admissible relative steps, called \textbf{step primitives}.
+    \item Construct a graph whose vertices represent \textit{footstep states} and whose directed edges represent admissible steps.
+\end{itemize}
+In a simple approximation, a state is the pose and the identity of the current support foot. For more accurate collision and reachability tests, we keep in the state both foot poses (the \textit{stance}) and the support side. Then:\begin{itemize}
+    \item Expand each vertex by applying the admissible step primitives and rejecting the infeasible successors.
+    \item Assign to each edge a cost, e.g., one unit per step, or a cost penalizing long steps and proximity to obstacles.
+    \item Use a graph search algorithm, such as \textbf{A*}, with evaluation function\begin{equation}
+        f(n)=g(n)+h(n)
+    \end{equation}
+    where $g(n)$ is the cost of the path from the start to the vertex $n$, and $h(n)$ is a heuristic estimate of the cost from $n$ to the goal.
+\end{itemize}
+With an \textit{admissible} heuristic (i.e., one that never overestimates the cost-to-go) and an appropriate graph-search implementation, A* finds a minimum-cost plan in the discrete graph, if one exists.\bigskip
+
+\noindent\textbf{Example}: Consider the following setting:\begin{itemize}
+    \item Fixed foot yaw, alternating steps, rectangular soles of size $0.20\times 0.10$ m; we test only the landing feasibility (the sole must not intersect the ``no contact'' region).
+    \item Step primitives: longitudinal increments of $0.25$ or $0.50$ m, lateral separations of $0.15$, $0.30$ or $0.45$ m.
+    \item Unit step cost; the heuristic is the nonnegative remaining forward distance to the goal region divided by the maximum increment (it is admissible, since each step advances by at most $0.5$ m).
+    \item The state is $(x_k,y_k,s_k)$, the goal is a region for the center of the final support foot.
+\end{itemize}
+The resulting plan has six steps, as shown in Figure \ref{astar_footstep}. Note that the plan only ensures landing feasibility, not swing or whole-body feasibility.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=3cm,y=3cm,>=stealth]
+        \draw[->] (0,-0.75)--(4.3,-0.75) node[right] {\footnotesize $x$ (m)};
+        \draw[->] (0,-0.75)--(0,0.8) node[above] {\footnotesize $y$ (m)};
+        \foreach \x in {0,0.5,...,4}{\draw (\x,-0.75)--(\x,-0.78) node[below] {\scriptsize\x};}
+        \foreach \y in {-0.75,0,0.75}{\draw (0,\y)--(-0.03,\y) node[left] {\scriptsize\y};}
+        \draw[thick,red!70!black,fill=red!15] (1.4,-0.3) rectangle (2.1,0.45);
+        \node[red!70!black] at (1.75,0.08) {\footnotesize no contact};
+        \draw[thick,dashed,green!50!black,fill=green!8] (3.1,-0.1) rectangle (3.6,0.3);
+        \node[green!50!black,above] at (3.35,0.3) {\footnotesize goal region};
+        \draw[gray,dashed] (0.25,0.15)--(0.75,-0.15)--(1.25,0)--(1.75,-0.45)--(2.25,-0.3)--(2.75,-0.45)--(3.25,0);
+        \foreach \k/\x/\y/\c in {0/0.25/0.15/blue, 1/0.75/-0.15/red, 2/1.25/0/blue, 3/1.75/-0.45/red, 4/2.25/-0.3/blue, 5/2.75/-0.45/red, 6/3.25/0/blue}{
+            \draw[\c!70!black,fill=\c!50] (\x-0.1,\y-0.05) rectangle (\x+0.1,\y+0.05);
+            \node[\c!70!black,above] at (\x,\y+0.04) {\scriptsize\k};
+        }
+    \end{tikzpicture}
+    \caption{Footstep plan found by A* (blue: left foot, red: right foot; $0$ is the initial support foot).}
+    \label{astar_footstep}
+\end{figure}
+\subsection{Sampling-Based Footstep Planning}
+Instead of discretizing the set of relative steps, we may sample in a continuous footstep state space: for example, we extend an RRT by adding a reachable foot placement to the current tree. The extension must alternate the support side, satisfy the step bounds, and pass the terrain and collision tests. Unlike the ordinary geometric RRT, a straight-line connection between two states is \textit{not} necessarily a realizable step. One possible extension strategy is the following:\begin{itemize}
+    \item Sample a desired foot pose and side $(\q_{f,\text{rand}},s_{\text{rand}})$.
+    \item Select a nearby tree vertex $(\q_{f,\text{near}},s_{\text{near}})$ with the opposite support side ($s_{\text{near}}\ne s_{\text{rand}}$).
+    \item Steer toward the sample using an \textit{admissible relative step}, obtaining $\q_{f,\text{new}}$.
+    \item If the new placement and the transition pass the feasibility tests, add the vertex and its edge to the tree.
+    \item Stop when a vertex satisfies the goal condition, then extract the plan by following its predecessors back to the root.
+\end{itemize}
+In the same environment of the A* example, but with continuous relative placements, a run of this RRT may return, e.g., an eight-step plan: the plan is not necessarily optimal, and as before it guarantees only landing feasibility.
+\subsection{Footstep Planning on Uneven Terrain}
+On uneven terrain, a height map or a 3D terrain model can be used to identify suitable support surfaces. Each candidate foot placement must respect the local height and orientation, the sole containment, and the admissible height differences between the feet.\bigskip
+
+One approach is to identify \textbf{safe regions} for the foot pose, then search over the sequence of regions and optimize the placements within them. For a fixed foot orientation, a safe region $\mathcal R_j$ can be obtained by \textit{eroding} a support surface by the sole footprint: if the center of the foot lies in $\mathcal R_j$, the whole sole lies on the support surface.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.85]
+        \foreach \j/\x/\y/\c in {1/0/0/blue, 2/2.8/0.4/red, 3/5.6/-0.2/blue, 4/8.4/0.6/red}{
+            \draw[fill=gray!25,rounded corners=2pt] (\x-1,\y-0.9) rectangle (\x+1,\y+0.9);
+            \draw[dashed,green!50!black] (\x-0.55,\y-0.65) rectangle (\x+0.55,\y+0.65);
+            \node[above] at (\x,\y+0.9) {$\mathcal R_\j$};
+            \draw[thick,\c!70!black,fill=\c!20] (\x-0.4,\y-0.2) rectangle (\x+0.4,\y+0.2);
+            \fill (\x,\y) circle (1.5pt);
+        }
+        \draw[dashed,gray] (0,0)--(2.8,0.4)--(5.6,-0.2)--(8.4,0.6);
+        \node[gray] at (4.2,-1.5) {\footnotesize gray: support surfaces};
+        \node[green!50!black] at (4.2,-1.9) {\footnotesize green: safe regions for the foot center};
+    \end{tikzpicture}
+\end{figure}
+\noindent \textit{Mixed-integer optimization} can then select a region for each step (discrete variables) and a foot position within it (continuous variables).
+\subsection{From Footsteps to a Contact Schedule}
+Once the footsteps are planned, we assign touchdown and liftoff times to them, to specify the active contacts over time. The convex hull of the active contact points determines the support polygon on flat ground (time-varying, alternating between SS and DS). The step timings may be prescribed, planned separately, or optimized during gait generation.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=1.5cm,y=1cm]
+        \node[left] at (0,1.5) {\footnotesize left};
+        \node[left] at (0,0.7) {\footnotesize right};
+        \draw[blue!70!black,fill=blue!15] (0,1.3) rectangle (3,1.7);
+        \draw[blue!70!black,fill=blue!15] (4,1.3) rectangle (6,1.7);
+        \draw[red!70!black,fill=red!15] (0,0.5) rectangle (1,0.9);
+        \draw[red!70!black,fill=red!15] (2,0.5) rectangle (5,0.9);
+        \foreach \t in {0,...,6}{
+            \draw[dotted,gray] (\t,0.3)--(\t,1.9);
+            \node[below] at (\t,0.3) {\footnotesize $t_\t$};
+        }
+        \foreach \t/\l in {0/DS,1/SS,2/DS,3/SS,4/DS,5/SS}{\node at (\t+0.5,-0.3) {\footnotesize\l};}
+    \end{tikzpicture}
+    \caption{Contact schedule: bars indicate the time intervals in which each foot is in contact with the ground.}
+\end{figure}
+\subsection{Limitations of Geometric Footstep Planning}
+A sequence of reachable and collision-free foot placements is not necessarily \textit{dynamically feasible}. For instance, even a reachable next step may be too late or too short to prevent the loss of balance, given the current state of the CoM. To ensure viability, the planner may need to take into account the dynamics of the robot and the timing, or coordinate with the gait generator. Replanning can adapt the sequence to disturbances and to new information about the terrain.\bigskip
+
+At this point we have a sequence of desired contacts and a time-dependent support polygon: the next step is to generate a CoM trajectory that remains dynamically balanced. To this end we will use the LIP model to design the CoM and ZMP trajectories via predictive control, and then the full dynamic model in a whole-body controller to realize the reference motions.
