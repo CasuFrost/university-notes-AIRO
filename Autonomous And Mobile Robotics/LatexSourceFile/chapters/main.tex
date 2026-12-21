@@ -3836,3 +3836,426 @@ Once the footsteps are planned, we assign touchdown and liftoff times to them, t
 A sequence of reachable and collision-free foot placements is not necessarily \textit{dynamically feasible}. For instance, even a reachable next step may be too late or too short to prevent the loss of balance, given the current state of the CoM. To ensure viability, the planner may need to take into account the dynamics of the robot and the timing, or coordinate with the gait generator. Replanning can adapt the sequence to disturbances and to new information about the terrain.\bigskip
 
 At this point we have a sequence of desired contacts and a time-dependent support polygon: the next step is to generate a CoM trajectory that remains dynamically balanced. To this end we will use the LIP model to design the CoM and ZMP trajectories via predictive control, and then the full dynamic model in a whole-body controller to realize the reference motions.
+\section{Gait Generation}
+We now focus on the hierarchical, model-based architecture introduced before: a footstep planner provides the sequence of contacts, a \textbf{gait generator} uses a \textit{simplified dynamic model} to plan the reference motions for locomotion, and a \textbf{whole-body controller} computes the joint torques $\btau$ using the \textit{full dynamic model}.
+\subsection{From a Footstep Plan to a Gait}
+A sequence of footsteps, together with the timing of the single and double support phases, defines a \textit{time-varying support polygon}. To keep balance, the ZMP trajectory must remain within the support polygon, the double support phases allow the ZMP to move from one foot to the other. The CoM trajectory and the ZMP trajectory are related by the simplified dynamic model (e.g., the LIP).
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=1,>=stealth]
+        \foreach \ax/\ay/\bx/\by in {0/0.7/0/-0.7, 0/0.7/1.5/-0.7, 1.5/-0.7/3/0.7, 3/0.7/4.5/-0.7, 4.5/-0.7/6/0.7, 6/0.7/7.5/-0.7, 7.5/-0.7/7.5/0.7}{
+            \draw[gray!60] (\ax-0.45,\ay-0.25)--(\bx-0.45,\by-0.25);
+            \draw[gray!60] (\ax+0.45,\ay-0.25)--(\bx+0.45,\by-0.25);
+            \draw[gray!60] (\ax-0.45,\ay+0.25)--(\bx-0.45,\by+0.25);
+            \draw[gray!60] (\ax+0.45,\ay+0.25)--(\bx+0.45,\by+0.25);
+        }
+        \foreach \x/\y/\c in {0/0.7/gray!60, 0/-0.7/gray!60, 1.5/-0.7/gray!25, 3/0.7/gray!25, 4.5/-0.7/gray!25, 6/0.7/gray!25, 7.5/-0.7/gray!60, 7.5/0.7/gray!60}{
+            \draw[very thick,rounded corners=2pt,fill=\c] (\x-0.45,\y-0.25) rectangle (\x+0.45,\y+0.25);
+        }
+        \draw[very thick,red!70!black] plot[smooth,tension=0.55] coordinates {(0,0) (-0.1,0.5) (0.1,0.7) (0.35,0.6) (1.15,-0.55) (1.4,-0.7) (1.65,-0.65) (2.65,0.55) (2.9,0.7) (3.15,0.65) (4.15,-0.55) (4.4,-0.7) (4.65,-0.65) (5.65,0.55) (5.9,0.7) (6.15,0.65) (7.15,-0.55) (7.45,-0.72) (7.65,-0.5) (7.5,0)};
+        \draw[very thick,blue!70!black] plot[smooth,tension=0.6] coordinates {(0,0) (0.4,0.2) (1.2,-0.05) (2.0,-0.25) (2.9,0.15) (3.6,0.2) (4.4,-0.15) (5.2,-0.2) (6.0,0.15) (6.8,0.15) (7.4,-0.05) (7.5,0)};
+        \node[above] at (0,0.95) {\footnotesize start};
+        \node[above] at (7.5,0.95) {\footnotesize goal};
+        \draw[very thick,red!70!black] (8.3,0.3)--(8.8,0.3) node[right] {\footnotesize ZMP};
+        \draw[very thick,blue!70!black] (8.3,-0.3)--(8.8,-0.3) node[right] {\footnotesize CoM};
+    \end{tikzpicture}
+    \caption{A footstep plan with the time-varying support polygon (gray), a ZMP trajectory (red) that remains inside it and an associated CoM trajectory (blue).}
+\end{figure}
+\noindent However, integrating the model for a chosen ZMP trajectory may yield a \textit{divergent} CoM motion (we will see why in the next section). Therefore:\begin{itemize}
+    \item \textbf{Gait generation} seeks CoM and ZMP trajectories satisfying the model, the ZMP constraint \textit{plus} the CoM stability requirements.
+    \item In addition to the CoM trajectory, the references for the WBC also include the trajectories of the \textit{feet} (from the footstep plan) and, typically, the \textit{torso} orientation.
+    \item Tracking these references requires coordinating all the joints while satisfying the contact constraints.
+\end{itemize}
+\section{Analysis of the LIP Model}
+Assuming horizontal ground, constant CoM height $h$ and zero horizontal rate of angular momentum about the CoM, we have obtained the LIP model for the ZMP-CoM dynamics\begin{equation}
+    \ddot{\mathbf p}_c^{x/y}=\eta^2\left(\mathbf p_c^{x/y}-\mathbf p_z^{x/y}\right),\quad \eta=\sqrt{\frac{g}{h}}.
+\end{equation}
+The ZMP can be regarded as a \textbf{virtual control input} for the CoM dynamics. The dynamics in the two horizontal directions are \textit{decoupled}, hence we initially consider a generic horizontal component, simply denoted by $p_c$ and $p_z$. In state-space form, for one horizontal direction\begin{equation}
+    \frac{d}{dt}\begin{pmatrix}
+        p_c\\ \dot p_c
+    \end{pmatrix}=\begin{pmatrix}
+        0&1\\ \eta^2&0
+    \end{pmatrix}\begin{pmatrix}
+        p_c\\ \dot p_c
+    \end{pmatrix}+\begin{pmatrix}
+        0\\ -\eta^2
+    \end{pmatrix}p_z.
+\end{equation}
+The eigenvalues of the state matrix are $-\eta$ and $+\eta$: there is a \textit{stable} and an \textit{unstable} mode. We introduce the corresponding \textbf{modal coordinates}\begin{equation}
+    p_s=p_c-\frac{\dot p_c}{\eta},\quad p_u=p_c+\frac{\dot p_c}{\eta}.
+\end{equation}
+Differentiating the modal coordinates and substituting the LIP equation $\ddot p_c=\eta^2(p_c-p_z)$ yields\begin{align}
+    \dot p_s&=\dot p_c-\eta(p_c-p_z)=-\eta p_s+\eta p_z\\
+    \dot p_u&=\dot p_c+\eta(p_c-p_z)=\eta p_u-\eta p_z.
+\end{align}
+The two equations are decoupled, and both are driven by the ZMP:\begin{itemize}
+    \item $p_s$ is the \textbf{stable component} of motion, its dynamics has eigenvalue $-\eta$.
+    \item $p_u$ is the \textbf{unstable component of motion} (UCM), often called (rather improperly) the \textit{divergent component of motion} (DCM), its dynamics has eigenvalue $+\eta$.
+\end{itemize}
+The original variables are recovered from\begin{equation}
+    p_c=\frac{p_s+p_u}{2},\quad \dot p_c=\frac{\eta}{2}(p_u-p_s).
+\end{equation}
+\subsection{Why Instability Matters}
+Consider the LIP with the ZMP fixed at the origin, $p_z=0$, and the initial conditions $p_c(0)=\epsilon>0$, $\dot p_c(0)=0$. The solution of the LIP is\begin{equation}
+    p_c(t)=\frac{\epsilon}{2}\left(e^{\eta t}+e^{-\eta t}\right)=\epsilon\cosh(\eta t).
+\end{equation}
+Assume that the support foot covers the interval $[-2\epsilon,2\epsilon]$: the ZMP is inside the foot at all times, but the CoM diverges anyway, since the unstable mode has been excited ($p_u(0)=\epsilon\ne0$).
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[width=10cm,height=6cm,axis lines=left,xmin=0,xmax=2.8,ymin=-2.8,ymax=7.5,xlabel={$\eta t$},ylabel={$p/\epsilon$},xtick={1,2},ytick={-2,0,2},axis line style={->,>=stealth},xlabel style={at={(ticklabel* cs:1)},anchor=north west},ylabel style={at={(ticklabel* cs:1)},anchor=south east,rotate=-90}]
+            \fill[gray!20] (axis cs:0,-2) rectangle (axis cs:2.8,2);
+            \node[anchor=south west] at (axis cs:0.05,-2) {\footnotesize support interval};
+            \addplot[very thick,blue!70!black,domain=0:2.7,samples=60] {cosh(x)};
+            \addplot[very thick,red!70!black,domain=0:2.8] {0};
+            \node[blue!70!black] at (axis cs:2.2,6.2) {$p_c/\epsilon$};
+            \node[red!70!black,anchor=north] at (axis cs:2.5,-0.2) {$p_z/\epsilon$};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{The CoM diverges although the ZMP stays in the foot.}
+\end{figure}
+\noindent The same phenomenon occurs during walking: if we choose a ZMP trajectory that moves along the foot centers (remaining at the center of the support foot in SS and moving linearly to the next foot in DS) and integrate the LIP from a generic initial CoM velocity, the unstable mode is excited and the CoM diverges, even though the ZMP stays in the support polygon.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=7cm,y=7cm,>=stealth]
+        \draw (-0.15,-0.65) rectangle (1.55,0.2);
+        \foreach \x in {0,0.4,0.8,1.2}{\draw (\x,-0.65)--(\x,-0.665) node[below] {\scriptsize\x};}
+        \foreach \y in {-0.6,-0.4,-0.2,0,0.2}{\draw (-0.15,\y)--(-0.165,\y) node[left] {\scriptsize\y};}
+        \node[below] at (0.7,-0.72) {\footnotesize $x$ [m]};
+        \node[rotate=90] at (-0.29,-0.225) {\footnotesize $y$ [m]};
+        \fill[blue!8] (0.32,-0.15)--(0.48,-0.15)--(0.68,0.05)--(0.68,0.15)--(0.52,0.15)--(0.32,-0.05)--cycle;
+        \foreach \x/\y in {0/0.1, 0/-0.1, 0.2/0.1, 0.8/-0.1, 1.0/0.1, 1.2/-0.1, 1.4/0.1, 1.4/-0.1}{
+            \draw[gray,fill=gray!8] (\x-0.08,\y-0.05) rectangle (\x+0.08,\y+0.05);
+        }
+        \foreach \x/\y in {0.4/-0.1, 0.6/0.1}{
+            \draw[blue!70!black,fill=blue!20] (\x-0.08,\y-0.05) rectangle (\x+0.08,\y+0.05);
+        }
+        \draw[very thick,red!70!black] plot coordinates {(0.000,0.000) (0.000,-0.013) (0.000,-0.025) (0.000,-0.038) (0.000,-0.050) (0.000,-0.062) (0.000,-0.075) (0.000,-0.087) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.000,-0.100) (0.050,-0.050) (0.100,0.000) (0.150,0.050) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.200,0.100) (0.250,0.050) (0.300,0.000) (0.350,-0.050) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.400,-0.100) (0.450,-0.050)};
+        \draw[very thick,blue!70!black] plot[smooth] coordinates {(0.000,0.000) (0.001,-0.009) (0.002,-0.017) (0.004,-0.025) (0.005,-0.033) (0.006,-0.041) (0.008,-0.047) (0.010,-0.053) (0.013,-0.058) (0.015,-0.061) (0.019,-0.063) (0.022,-0.064) (0.027,-0.063) (0.032,-0.062) (0.039,-0.059) (0.047,-0.055) (0.056,-0.049) (0.067,-0.042) (0.081,-0.032) (0.097,-0.021) (0.114,-0.009) (0.132,0.003) (0.149,0.013) (0.165,0.021) (0.179,0.026) (0.193,0.029) (0.207,0.029) (0.221,0.027) (0.235,0.023) (0.251,0.016) (0.268,0.007) (0.288,-0.006) (0.311,-0.022) (0.337,-0.042) (0.365,-0.065) (0.396,-0.090) (0.429,-0.116) (0.462,-0.143) (0.498,-0.172) (0.537,-0.203) (0.580,-0.237) (0.630,-0.276) (0.686,-0.321) (0.753,-0.372) (0.830,-0.433) (0.922,-0.505) (1.031,-0.590) (1.161,-0.691)};
+        \filldraw[blue!70!black] (1.031,-0.590) circle (0.15pt);
+        \draw[very thick,blue!70!black] (1.2,-0.35)--(1.27,-0.35) node[right,black] {\scriptsize CoM};
+        \draw[very thick,red!70!black] (1.2,-0.42)--(1.27,-0.42) node[right,black] {\scriptsize ZMP};
+    \end{tikzpicture}
+    \caption{LIP integrated along a ZMP trajectory through the foot centers ($h=0.75$ m, SS $0.5$ s, DS $0.2$ s, initial CoM velocity perturbed by $1$ mm/s with respect to the unique value that would keep the CoM bounded). The current support polygon (double support) is highlighted, the other rectangles are the planned footsteps.}
+    \label{com_divergence}
+\end{figure}
+\noindent In both examples, the ZMP remains inside the support polygon, but the CoM eventually moves too far from the contacts and the motion becomes \textit{unrealizable} by the whole-body controller. This is \textit{not} because the CoM has to stay inside the support polygon (it does not), but because its distance from the ZMP grows without bound. We therefore need a CoM motion that is not only compatible with a feasible ZMP trajectory, but also \textbf{stable relative to the ZMP}: among all the ZMP trajectories compatible with the support history, we must select one that keeps the CoM at a bounded distance from the ZMP.
+\section{Model Predictive Control}
+We recall the predictive control approach introduced for the whole-body MPC architecture:\begin{itemize}
+    \item At sampling time $t_k$, starting from the (estimated) state, we optimize a control sequence over a finite \textit{prediction horizon} $[t_k,t_{k+N}]$.
+    \item The dynamic model is used to predict the state evolution for each candidate control sequence.
+    \item Only the \textit{first} control in the optimized sequence is applied, at the next sampling time the optimization is repeated using the new state estimate.
+\end{itemize}
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.75,>=stealth]
+        \draw[->,thick] (0,0)--(7,0) node[right] {$t$};
+        \draw[->,thick] (0,0)--(0,4) node[left] {$x$};
+        \draw[very thick,green!60!black] (0,1.5)--(0.8,1.2)--(1.6,1.5)--(2.4,1.9);
+        \draw[very thick,cyan!70!black] (2.4,1.9)--(3.2,2.4)--(4.0,2.7)--(4.8,2.7)--(5.6,2.3);
+        \foreach \p in {(3.2,2.4),(4.0,2.7),(4.8,2.7),(5.6,2.3)}{\filldraw[fill=cyan!60,draw=black] \p circle (3pt);}
+        \foreach \p in {(0,1.5),(0.8,1.2),(1.6,1.5),(2.4,1.9)}{\filldraw[fill=green!70,draw=black] \p circle (3pt);}
+        \draw[dashed,gray] (2.4,0)--(2.4,1.9); \node[below] at (2.4,0) {$t_k$};
+        \draw[dashed,gray] (5.6,0)--(5.6,2.3); \node[below] at (5.6,0) {$t_{k+N}$};
+        \node at (3.5,-1.1) {\footnotesize prediction at $t_k$};
+        \begin{scope}[shift={(9,0)}]
+            \draw[->,thick] (0,0)--(7,0) node[right] {$t$};
+            \draw[->,thick] (0,0)--(0,4) node[left] {$x$};
+            \draw[very thick,cyan!25] (3.2,2.4)--(4.0,2.7)--(4.8,2.7)--(5.6,2.3);
+            \foreach \p in {(3.2,2.4),(4.0,2.7),(4.8,2.7),(5.6,2.3)}{\filldraw[fill=cyan!20,draw=gray!50] \p circle (3pt);}
+            \draw[very thick,green!60!black] (0,1.5)--(0.8,1.2)--(1.6,1.5)--(2.4,1.9)--(3.2,2.6);
+            \draw[very thick,cyan!70!black] (3.2,2.6)--(4.0,3.0)--(4.8,3.0)--(5.6,2.6)--(6.4,2.0);
+            \foreach \p in {(4.0,3.0),(4.8,3.0),(5.6,2.6),(6.4,2.0)}{\filldraw[fill=cyan!60,draw=black] \p circle (3pt);}
+            \foreach \p in {(0,1.5),(0.8,1.2),(1.6,1.5),(2.4,1.9),(3.2,2.6)}{\filldraw[fill=green!70,draw=black] \p circle (3pt);}
+            \draw[dashed,gray] (3.2,0)--(3.2,2.6); \node[below] at (3.2,0) {$t_{k+1}$};
+            \draw[dashed,gray] (6.4,0)--(6.4,2.0); \node[below] at (6.4,0) {$t_{k+N+1}$};
+            \node at (3.5,-1.1) {\footnotesize prediction at $t_{k+1}$};
+        \end{scope}
+    \end{tikzpicture}
+    \caption{Receding horizon: the executed trajectory is in green, the predictions in blue. The state actually reached at $t_{k+1}$ differs from the predicted one (faded), and the horizon is shifted forward.}
+\end{figure}
+\noindent The state actually reached may differ from the predicted one, due to \textit{model inaccuracies} and \textit{disturbances}: this is why the optimization is repeated at each sampling time starting from the new state estimate, which closes the loop.\bigskip
+
+Let's formalize the MPC problem. Given a linear discrete-time model\begin{equation}
+    \mathbf x_{i+1}=A\mathbf x_i+B\mathbf u_i
+\end{equation}
+we define the \textit{decision vector} $\mathbf U=\text{col}(\mathbf u_k,\dots,\mathbf u_{k+N-1})$, i.e., the vector obtained by stacking the controls over the horizon, and formulate the optimization problem at the current state $\mathbf x_k$\begin{equation}
+    \boxed{\begin{aligned}
+        \min_{\mathbf U}\quad & J(\mathbf U)=\sum_{i=k}^{k+N-1}J_i(\mathbf x_i,\mathbf u_i)+J_T(\mathbf x_{k+N})\\
+        \text{s.t.}\quad & \mathbf g_i(\mathbf x_i,\mathbf u_i)\le\mathbf 0,\quad i=k,\dots,k+N-1\\
+        & \mathbf g_T(\mathbf x_{k+N})\le\mathbf 0
+    \end{aligned}}
+\end{equation}
+where $J_i$ and $J_T$ are the \textbf{running} and \textbf{terminal costs}, and $\mathbf g_i$ and $\mathbf g_T$ are the \textbf{running} and \textbf{terminal constraint} functions, respectively.\begin{itemize}
+    \item The predicted states are functions of $\mathbf U$, obtained by recursion from $\mathbf x_k$.
+    \item The running cost penalizes \textit{tracking} errors or \textit{control} effort, while the terminal cost evaluates the final state.
+    \item The running constraints specify \textit{admissible} states and controls along the horizon, while the terminal constraints specify \textit{admissible} final states.
+    \item If the model is linear, the cost convex quadratic and the constraints affine, the optimization is a convex \textbf{quadratic program} (QP), which can be solved efficiently using standard QP solvers.
+\end{itemize}
+In gait generation we will use such a formulation based on the LIP model.
+\section{Preview Control}
+In \textbf{preview control}, the CoM trajectory is generated in such a way that the associated ZMP \textit{tracks a reference} inside the support polygon. Using the \textit{CoM jerk} as input and the ZMP as output, we reformulate the LIP model as\begin{equation}
+    \dddot p_c=u,\quad p_z=p_c-\frac{\ddot p_c}{\eta^2}.
+\end{equation}
+In this approach, optimal state feedback is used to \textit{stabilize} the CoM dynamics, while the preview of the future ZMP reference \textit{improves tracking}. With the state $\mathbf x=(p_c\quad\dot p_c\quad\ddot p_c)^\top$ we obtain the linear control system\begin{equation}
+    \dot{\mathbf x}=A\mathbf x+Bu,\quad p_z=C\mathbf x
+\end{equation}
+with\begin{equation}
+    A=\begin{pmatrix}
+        0&1&0\\0&0&1\\0&0&0
+    \end{pmatrix},\quad B=\begin{pmatrix}
+        0\\0\\1
+    \end{pmatrix},\quad C=\begin{pmatrix}
+        1&0&-1/\eta^2
+    \end{pmatrix}.
+\end{equation}
+Note that the ZMP is now an \textit{output}, and the state equation is a triple integrator. Using a piecewise-constant CoM jerk produces a continuous CoM acceleration, and hence a continuous ZMP trajectory. For a sampling interval $T$ and constant input between consecutive samples, the exact discrete-time model is\begin{equation}
+    \mathbf x_{k+1}=A_d\mathbf x_k+B_du_k,\quad p_{z,k}=C\mathbf x_k
+\end{equation}
+where\begin{equation}
+    A_d=\begin{pmatrix}
+        1&T&T^2/2\\ 0&1&T\\ 0&0&1
+    \end{pmatrix},\quad B_d=\begin{pmatrix}
+        T^3/6\\ T^2/2\\ T
+    \end{pmatrix}.
+\end{equation}
+Both horizontal components can be treated using this same model. Preview control is formulated as an \textbf{unconstrained MPC}, using a finite horizon:\begin{itemize}
+    \item The footstep plan and the support timing define the \textit{ZMP reference} $p_z^{\text{ref}}$, e.g., the foot centers in single support with smooth transitions in double support.
+    \item The cost function aims at minimizing the squared CoM jerk and the squared ZMP \textit{tracking error}, with relative weight $\beta>0$\begin{equation}
+        \boxed{\min_{u_k,\dots,u_{k+N-1}}J(\mathbf U)=\sum_{i=0}^{N-1}u_{k+i}^2+\beta\sum_{j=1}^N\left(p_{z,k+j}-p_{z,k+j}^{\text{ref}}\right)^2}.
+    \end{equation}
+\end{itemize}
+The jerk penalization \textit{discourages CoM divergence}: even with $p_z=p_z^{\text{ref}}=0$ (zero tracking error), a diverging CoM motion $p_c=ae^{\eta t}$ (which satisfies $p_c-\ddot p_c/\eta^2=0$) would correspond to a diverging jerk $u=a\eta^3e^{\eta t}$.\bigskip
+
+The predicted states follow by recursion\begin{equation}
+    \mathbf x_{k+j}=A_d^j\mathbf x_k+\sum_{r=0}^{j-1}A_d^{j-1-r}B_du_{k+r}
+\end{equation}
+hence, substituting $p_{z,k+j}=C\mathbf x_{k+j}$, the vector of the predicted ZMPs $\mathbf P_z=(p_{z,k+1}\quad\dots\quad p_{z,k+N})^\top$ is affine in $\mathbf U$:\begin{equation}
+    \mathbf P_z=P_x\mathbf x_k+P_u\mathbf U,\quad P_x=\begin{pmatrix}
+        CA_d\\ \vdots\\ CA_d^N
+    \end{pmatrix},\quad (P_u)_{j,r+1}=\begin{cases}
+        CA_d^{j-1-r}B_d & r\le j-1\\
+        0 & \text{otherwise}
+    \end{cases}.
+\end{equation}
+Denoting by $\mathbf P_z^{\text{ref}}$ the stacked ZMP reference over the horizon, the cost becomes\begin{equation}
+    J(\mathbf U)=\mathbf U^\top\mathbf U+\beta\left(P_x\mathbf x_k+P_u\mathbf U-\mathbf P_z^{\text{ref}}\right)^\top\left(P_x\mathbf x_k+P_u\mathbf U-\mathbf P_z^{\text{ref}}\right)
+\end{equation}
+which is a \textit{quadratic} cost with positive definite Hessian $H$\begin{equation}
+    J(\mathbf U)=\frac{1}{2}\mathbf U^\top H\mathbf U+\mathbf b^\top\mathbf U+c,\quad H=2\left(I_N+\beta P_u^\top P_u\right),\quad \mathbf b=2\beta P_u^\top\left(P_x\mathbf x_k-\mathbf P_z^{\text{ref}}\right).
+\end{equation}
+Since there are no constraints, the minimizer is found by setting the gradient to zero:\begin{equation}
+    \mathbf U^*=-H^{-1}\mathbf b.
+\end{equation}
+$\mathbf b$ depends linearly on $\mathbf x_k$ and on $\mathbf P_z^{\text{ref}}$, hence applying the first optimal control $u_k=\mathbf e_1^\top\mathbf U^*$ yields a linear control law\begin{equation}
+    \boxed{u_k=-K\mathbf x_k+G\mathbf P_z^{\text{ref}}}
+\end{equation}
+with constant gains (that can be computed off-line)\begin{equation}
+    K=\beta\mathbf e_1^\top\left(I_N+\beta P_u^\top P_u\right)^{-1}P_u^\top P_x,\quad G=\beta\mathbf e_1^\top\left(I_N+\beta P_u^\top P_u\right)^{-1}P_u^\top.
+\end{equation}
+$K$ is a state feedback, while $G$ is a row vector weighting the future ZMP references: this is the \textit{preview} of the reference. The closed-loop system is\begin{equation}
+    \mathbf x_{k+1}=(A_d-B_dK)\mathbf x_k+B_dG\mathbf P_z^{\text{ref}}
+\end{equation}
+and \textbf{CoM stability} requires all the eigenvalues of $A_d-B_dK$ to lie \textit{inside the unit circle} (which requires a sufficiently large $N$).
+\subsection{A Limitation of Preview Control}
+Even with a feasible ZMP reference (inside the support polygon), the computed ZMP may \textit{leave} the support polygon, because ZMP tracking is only a \textit{soft objective} in the cost function: nothing in the formulation forces the ZMP to remain inside the support polygon.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9,>=stealth]
+        \draw[->] (0,-0.2)--(9,-0.2) node[right] {$t$};
+        \draw[->] (0,-0.2)--(0,3) node[left] {$p_z$};
+        \fill[gray!20,draw=gray] (0,0.3)--(3.2,0.3)--(3.2,1.2)--(7.2,1.2)--(7.2,2.0)--(8.6,2.0)--(8.6,2.4)--(6.2,2.4)--(6.2,1.5)--(2.2,1.5)--(2.2,0.6)--(0,0.6)--cycle;
+        \draw[thick,dashed,red!70!black] (0,0.45)--(2.2,0.45)--(3.2,1.35)--(6.2,1.35)--(7.2,2.2)--(8.6,2.2);
+        \draw[very thick,blue!70!black] plot[smooth,tension=0.6] coordinates {(0,0.45) (1.2,0.47) (2.0,0.56) (2.7,1.0) (3.3,1.45) (3.9,1.68) (4.6,1.6) (5.5,1.45) (6.2,1.5) (6.9,1.9) (7.5,2.3) (8.6,2.22)};
+        \draw[->,thin] (4.2,2.4)--(3.95,1.75);
+        \node[above] at (4.2,2.4) {\footnotesize outside support};
+        \draw[thick,dashed,red!70!black] (1.5,-0.9)--(2.1,-0.9) node[right,black] {\footnotesize reference};
+        \draw[very thick,blue!70!black] (5,-0.9)--(5.6,-0.9) node[right,black] {\footnotesize computed ZMP};
+    \end{tikzpicture}
+    \caption{The computed ZMP anticipates the reference and may exit the support region (gray).}
+\end{figure}
+\section{Intrinsically Stable MPC}
+\textbf{Intrinsically stable MPC} (IS-MPC) addresses both \textit{ZMP feasibility} and \textit{CoM stability} by imposing explicit \textit{constraints}. We use the \textit{ZMP velocity} as the control input, so that the ZMP becomes a component of the state\begin{equation}
+    \mathbf x=(p_c\quad\dot p_c\quad p_z)^\top,\quad u=\dot p_z
+\end{equation}
+corresponding to\begin{equation}
+    \dot{\mathbf x}=\begin{pmatrix}
+        0&1&0\\ \eta^2&0&-\eta^2\\ 0&0&0
+    \end{pmatrix}\mathbf x+\begin{pmatrix}
+        0\\0\\1
+    \end{pmatrix}u.
+\end{equation}
+The physical model is unchanged (it is still the LIP), but now a piecewise-constant $u$ yields a \textit{piecewise-linear} ZMP trajectory. The exact discrete-time system for piecewise-constant ZMP velocity is\begin{equation}
+    \mathbf x_{k+1}=A_d\mathbf x_k+B_du_k
+\end{equation}
+where\begin{equation}
+    A_d=\begin{pmatrix}
+        c&s/\eta&1-c\\ \eta s&c&-\eta s\\ 0&0&1
+    \end{pmatrix},\quad B_d=\begin{pmatrix}
+        T-s/\eta\\ 1-c\\ T
+    \end{pmatrix},\quad c=\cosh(\eta T),\quad s=\sinh(\eta T).
+\end{equation}
+As before, the future states can be expressed as functions of the optimized control sequence.
+\subsection{ZMP Constraints}
+For planar walking, we denote the horizontal ZMP position and velocity by $\mathbf p_z$ and $\dot{\mathbf p}_z=\mathbf u\in\R^2$ (we drop the superscript $x/y$). Flat-foot contact requires the ZMP to \textit{belong to the support polygon}, not just to satisfy independent bounds on its components.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.9,>=stealth]
+        \draw[dashed] (0,0) rectangle (4.5,2.5);
+        \fill[blue!10] (0,0)--(1,0)--(4.5,1.3)--(4.5,2.5)--(3.5,2.5)--(0,1.2)--cycle;
+        \draw[thick,blue!70!black] (1,0)--(4.5,1.3);
+        \draw[thick,blue!70!black] (0,1.2)--(3.5,2.5);
+        \draw[thick,fill=gray!40] (0,0) rectangle (1,1.2);
+        \draw[thick,fill=gray!40] (3.5,1.3) rectangle (4.5,2.5);
+        \filldraw[red!70!black] (0.8,2.1) circle (2.5pt);
+        \draw[->,thin] (1.6,2.9)--(0.9,2.2); \node[right] at (1.6,2.9) {\footnotesize outside};
+        \draw[->,thin] (3.4,-0.5)--(2.4,0.9); \node[right] at (3.4,-0.5) {\footnotesize support polygon};
+        \draw[->] (-0.6,-0.6)--(-0.6,0.2) node[left] {$x$};
+        \draw[->] (-0.6,-0.6)--(-1.4,-0.6) node[below] {$y$};
+    \end{tikzpicture}
+    \caption{The red point satisfies the independent bounds on the two components (dashed box), but it is outside the support polygon.}
+\end{figure}
+\noindent The support polygon \textit{couples} both ZMP components, requiring a \textbf{joint} optimization in both coordinates. The footstep plan and timing define the ZMP constraints at the sampling times $t_{k+j}$, $j=1,\dots,N$, in the form of linear inequalities (each row describes an edge of the support polygon at that time)\begin{equation}
+    \boxed{D(t_{k+j})\mathbf p_{z,k+j}\le\mathbf d(t_{k+j})}.
+\end{equation}
+Integrating the ZMP velocity gives\begin{equation}
+    \mathbf p_{z,k+j}=\mathbf p_{z,k}+T\sum_{r=0}^{j-1}\mathbf u_{k+r}
+\end{equation}
+yielding \textit{linear inequalities} in the decision variables. Since the ZMP is piecewise linear and the support polygon is convex, the linear interpolation between two consecutive feasible samples stays inside a fixed support polygon. At a support transition the polygon changes, hence we check the sample against both polygons.
+\subsection{The Stability Constraint}
+We recall the equation of the unstable component along one horizontal direction\begin{equation}
+    \dot p_u=\eta(p_u-p_z),\quad p_u=p_c+\frac{\dot p_c}{\eta}.
+\end{equation}
+Its solution from the current time $t_k$ is\begin{equation}
+    p_u(t)=e^{\eta(t-t_k)}\left[p_u(t_k)-\eta\int_{t_k}^te^{-\eta(\tau-t_k)}p_z(\tau)\,d\tau\right].
+\end{equation}
+For a bounded ZMP trajectory, the integral converges as $t\to\infty$, and $p_u$ remains bounded \textit{if and only if} the term in square brackets goes to zero. To \textit{suppress} the exponentially growing term, we require\begin{equation}\label{stab_cond}
+    \boxed{p_u(t_k)=\eta\int_{t_k}^\infty e^{-\eta(\tau-t_k)}p_z(\tau)\,d\tau}.
+\end{equation}
+Given the current state, this equality \textit{constrains the future inputs} $u=\dot p_z$: the current value of the unstable component must be consistent with the whole future ZMP trajectory. To obtain a constraint on the decision variables we integrate by parts\begin{align}
+    \eta\int_{t_k}^\infty e^{-\eta(\tau-t_k)}p_z(\tau)\,d\tau&=\left[-e^{-\eta(\tau-t_k)}p_z(\tau)\right]_{t_k}^\infty+\int_{t_k}^\infty e^{-\eta(\tau-t_k)}\dot p_z(\tau)\,d\tau\nonumber\\
+    &=p_z(t_k)+\int_{t_k}^\infty e^{-\eta(\tau-t_k)}\dot p_z(\tau)\,d\tau
+\end{align}
+then we split the integral at $t_{k+N}$ (the end of the horizon). Inside the horizon the inputs are piecewise-constant, hence\begin{equation}
+    \int_{t_k}^{t_{k+N}}e^{-\eta(\tau-t_k)}\dot p_z(\tau)\,d\tau=\sum_{j=0}^{N-1}u_{k+j}\int_{t_{k+j}}^{t_{k+j+1}}e^{-\eta(\tau-t_k)}\,d\tau=\frac{1-e^{-\eta T}}{\eta}\sum_{j=0}^{N-1}e^{-\eta jT}u_{k+j}.
+\end{equation}
+Beyond $t_{k+N}$ the inputs are not decision variables: we prescribe a ZMP velocity $\tilde u$, called the \textbf{tail}, whose contribution is\begin{equation}
+    I_{\text{tail}}=\int_{t_{k+N}}^\infty e^{-\eta(\tau-t_k)}\tilde u(\tau)\,d\tau.
+\end{equation}
+The resulting \textbf{stability constraint} is a linear equality in the future controls\begin{equation}
+    \boxed{\frac{1-e^{-\eta T}}{\eta}\sum_{j=0}^{N-1}e^{-\eta jT}u_{k+j}=p_u(t_k)-p_z(t_k)-I_{\text{tail}}}.
+\end{equation}
+\begin{itemize}
+    \item A \textbf{truncated} tail ($\tilde u=0$, i.e., the ZMP stops at the end of the horizon) gives the equivalent terminal constraint\begin{equation}
+        p_u(t_{k+N})=p_z(t_{k+N})
+    \end{equation}
+    in fact, condition \eqref{stab_cond} written at $t_{k+N}$ with a constant ZMP gives exactly this equality. With this terminal condition, the CoM asymptotically comes to rest above the final ZMP.
+    \item As an alternative, an \textbf{anticipative} tail can be built based on the future footsteps (beyond the horizon), so that $I_{\text{tail}}$ is a known quantity computed from the footstep plan.
+\end{itemize}
+\subsection{The Optimization Problem}
+Given the current state, the support polygons and a chosen tail, the problem at the core of IS-MPC is\begin{equation}
+    \boxed{\begin{aligned}
+        \min_{\mathbf u_k,\dots,\mathbf u_{k+N-1}}\quad & J(\mathbf U)=\sum_{j=0}^{N-1}\|\mathbf u_{k+j}\|^2\\
+        \text{s.t.}\quad & \text{ZMP constraints},\quad j=1,\dots,N\\
+        & \text{stability constraint, for }x\text{ and }y
+    \end{aligned}}
+\end{equation}
+\begin{itemize}
+    \item The $N$ planar controls give $2N$ decision variables, while the stability constraint contributes two scalar equalities.
+    \item With known footsteps and a prescribed tail, the resulting problem is a \textbf{convex QP}: quadratic cost, linear inequalities and linear equalities.
+\end{itemize}
+\textbf{Recursive feasibility} means that the MPC problem remains feasible at every subsequent sampling time. Under suitable assumptions, IS-MPC is recursively feasible, in turn, this property can be shown to imply \textbf{internal stability}, i.e., a bounded distance between CoM and ZMP. Note that this is a property of the \textit{simplified model}, not a guarantee of full-body balance.\bigskip
+
+\noindent The two formulations are compared in the following table.
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lll}
+        \hline
+        & \textbf{Preview control} & \textbf{IS-MPC} \\
+        \hline
+        model & LIP & LIP \\
+        input & CoM jerk & ZMP velocity \\
+        cost & jerk and ZMP tracking & ZMP velocity \\
+        ZMP constraints & no & yes \\
+        explicit stability condition & no & yes \\
+        \hline
+    \end{tabular}
+\end{table}
+\noindent Preview control uses the footsteps to define a ZMP \textit{reference}, IS-MPC uses them to define the \textit{support polygons} and, optionally, the tail.\bigskip
+
+\noindent\textbf{Example}: We consider the same walk and initial state of Figure \ref{com_divergence}, with $T=0.05$ s, $N=32$ (a prediction horizon of $1.6$ s) and a truncated tail. In practice, the cost $J$ includes extra quadratic penalties, for example, on the ZMP deviation from the center of the support polygon (the one used in this simulation) and on velocity increments. In double support we use a conservative constraint: a foot-sized box whose center moves linearly from one foot to the next, contained in the convex hull of the two soles. Now the CoM remains at a bounded distance from the ZMP (at most about $6$ cm in this simulation) and the robot reaches the final stance.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=7cm,y=10cm,>=stealth]
+        \draw (-0.15,-0.2) rectangle (1.55,0.2);
+        \foreach \x in {0,0.4,0.8,1.2}{\draw (\x,-0.2)--(\x,-0.21) node[below] {\scriptsize\x};}
+        \foreach \y in {-0.2,0,0.2}{\draw (-0.15,\y)--(-0.16,\y) node[left] {\scriptsize\y};}
+        \node[below] at (0.7,-0.25) {\footnotesize $x$ [m]};
+        \node[rotate=90] at (-0.27,0) {\footnotesize $y$ [m]};
+        \foreach \x/\y in {0/0.1, 0/-0.1, 0.2/0.1, 0.4/-0.1, 0.6/0.1, 0.8/-0.1, 1.0/0.1, 1.2/-0.1, 1.4/0.1, 1.4/-0.1}{
+            \draw[gray,fill=gray!8] (\x-0.08,\y-0.05) rectangle (\x+0.08,\y+0.05);
+        }
+        \draw[very thick,red!70!black] plot[smooth] coordinates {(0.000,0.000) (-0.001,-0.017) (-0.001,-0.032) (-0.002,-0.044) (-0.002,-0.055) (-0.002,-0.065) (-0.002,-0.074) (-0.002,-0.081) (-0.001,-0.087) (0.000,-0.091) (0.001,-0.093) (0.002,-0.093) (0.004,-0.093) (0.007,-0.091) (0.011,-0.088) (0.017,-0.083) (0.025,-0.076) (0.036,-0.065) (0.052,-0.050) (0.074,-0.028) (0.099,-0.002) (0.124,0.025) (0.147,0.050) (0.163,0.063) (0.175,0.071) (0.184,0.077) (0.192,0.080) (0.199,0.081) (0.205,0.081) (0.213,0.078) (0.222,0.072) (0.234,0.064) (0.250,0.050) (0.273,0.028) (0.298,0.001) (0.324,-0.026) (0.347,-0.050) (0.363,-0.063) (0.375,-0.072) (0.384,-0.077) (0.392,-0.081) (0.399,-0.082) (0.405,-0.081) (0.413,-0.078) (0.422,-0.072) (0.434,-0.064) (0.450,-0.050) (0.473,-0.028) (0.498,-0.001) (0.524,0.026) (0.547,0.050) (0.563,0.063) (0.575,0.072) (0.584,0.077) (0.592,0.081) (0.599,0.082) (0.605,0.081) (0.613,0.078) (0.622,0.072) (0.634,0.064) (0.650,0.050) (0.673,0.028) (0.698,0.001) (0.724,-0.026) (0.747,-0.050) (0.763,-0.063) (0.775,-0.072) (0.784,-0.077) (0.792,-0.081) (0.799,-0.082) (0.805,-0.081) (0.813,-0.078) (0.822,-0.072) (0.834,-0.064) (0.850,-0.050) (0.873,-0.028) (0.898,-0.001) (0.924,0.026) (0.947,0.050) (0.963,0.063) (0.975,0.072) (0.984,0.077) (0.992,0.081) (0.999,0.082) (1.005,0.081) (1.013,0.078) (1.022,0.072) (1.034,0.064) (1.051,0.050) (1.074,0.028) (1.099,0.001) (1.125,-0.026) (1.148,-0.050) (1.165,-0.063) (1.177,-0.072) (1.186,-0.077) (1.193,-0.081) (1.200,-0.082) (1.206,-0.081) (1.214,-0.078) (1.223,-0.072) (1.235,-0.063) (1.251,-0.050) (1.274,-0.027) (1.299,0.000) (1.325,0.026) (1.347,0.050) (1.363,0.063) (1.374,0.072) (1.382,0.078) (1.387,0.081) (1.391,0.082) (1.394,0.081) (1.395,0.078) (1.397,0.073) (1.398,0.064) (1.398,0.050) (1.399,0.026) (1.399,0.000) (1.399,-0.027) (1.400,-0.050) (1.400,-0.064) (1.400,-0.074) (1.400,-0.081) (1.400,-0.085) (1.400,-0.087) (1.400,-0.088) (1.400,-0.087) (1.400,-0.084) (1.400,-0.079) (1.400,-0.072) (1.400,-0.062) (1.400,-0.049) (1.400,-0.037) (1.400,-0.026) (1.400,-0.018) (1.400,-0.013) (1.400,-0.009) (1.400,-0.006) (1.400,-0.004) (1.400,-0.003) (1.400,-0.002) (1.400,-0.002) (1.400,-0.001) (1.400,-0.001) (1.400,-0.001) (1.400,0.000)};
+        \draw[very thick,blue!70!black] plot[smooth] coordinates {(0.000,0.000) (0.002,-0.017) (0.005,-0.032) (0.009,-0.044) (0.014,-0.053) (0.021,-0.057) (0.031,-0.056) (0.044,-0.050) (0.062,-0.039) (0.084,-0.024) (0.110,-0.006) (0.137,0.012) (0.164,0.025) (0.189,0.032) (0.214,0.032) (0.240,0.027) (0.269,0.015) (0.299,0.000) (0.330,-0.016) (0.359,-0.028) (0.386,-0.034) (0.412,-0.034) (0.439,-0.028) (0.468,-0.016) (0.499,0.000) (0.529,0.016) (0.558,0.027) (0.585,0.034) (0.612,0.034) (0.639,0.028) (0.668,0.016) (0.698,0.000) (0.729,-0.016) (0.758,-0.027) (0.785,-0.034) (0.812,-0.034) (0.839,-0.028) (0.868,-0.016) (0.898,0.000) (0.929,0.016) (0.958,0.027) (0.985,0.034) (1.012,0.034) (1.039,0.028) (1.067,0.016) (1.098,0.000) (1.129,-0.016) (1.158,-0.027) (1.184,-0.034) (1.209,-0.034) (1.234,-0.028) (1.261,-0.016) (1.288,0.000) (1.314,0.015) (1.336,0.027) (1.354,0.033) (1.367,0.032) (1.376,0.026) (1.383,0.013) (1.388,-0.004) (1.392,-0.022) (1.394,-0.037) (1.396,-0.047) (1.397,-0.051) (1.398,-0.052) (1.399,-0.047) (1.399,-0.040) (1.399,-0.032) (1.400,-0.024) (1.400,-0.018) (1.400,-0.013) (1.400,-0.009) (1.400,-0.006) (1.400,-0.005)};
+        \draw[very thick,blue!70!black] (1.6,0.05)--(1.67,0.05) node[right,black] {\scriptsize CoM};
+        \draw[very thick,red!70!black] (1.6,-0.05)--(1.67,-0.05) node[right,black] {\scriptsize ZMP};
+    \end{tikzpicture}
+    \caption{Walking with IS-MPC: same footsteps and initial state of Figure \ref{com_divergence} ($T=0.05$ s, $N=32$, truncated tail).}
+\end{figure}
+\section{Whole-Body Control}
+The gait generator provides the reference trajectories for the CoM, further \textbf{tasks} concern the foot motion and the torso orientation. At each control instant, the \textbf{whole-body controller} (WBC) computes the joint torques from the estimated state and the references, using the \textit{full dynamic model}. We recall the dynamics\begin{equation}
+    M(\q)\dot\bnu+\mathbf n(\q,\bnu)=S\btau+\sum_iJ_i^\top(\q)\mathbf f_i.
+\end{equation}
+At a given instant, $\q$ and $\bnu$ are known (estimated), the unknowns are $\dot\bnu$, $\btau$ and the contact forces $\mathbf f_i$, and the dynamics is \textit{affine} in them. Only the joint torques are commanded, the accelerations and the contact forces are their consequences.
+\subsection{Task Tracking at the Acceleration Level}
+For a Cartesian position task $j$ (e.g., the CoM or the swing foot), with position $\mathbf p_j(\q)$ and velocity $\mathbf v_j=J_j\bnu$, we have\begin{equation}
+    \ddot{\mathbf p}_j=J_j\dot\bnu+\dot J_j\bnu.
+\end{equation}
+We define a \textbf{reference acceleration} using feedforward and feedback terms\begin{equation}
+    \boxed{\mathbf a_j^*=\ddot{\mathbf p}_j^d+K_p(\mathbf p_j^d-\mathbf p_j)+K_d(\dot{\mathbf p}_j^d-\mathbf v_j)}
+\end{equation}
+where $\mathbf p_j^d(t)$ is the desired trajectory and $K_p,K_d$ are positive definite gain matrices. If the task acceleration is exactly $\ddot{\mathbf p}_j=\mathbf a_j^*$, the error $\mathbf e_j=\mathbf p_j^d-\mathbf p_j$ satisfies $\ddot{\mathbf e}_j+K_d\dot{\mathbf e}_j+K_p\mathbf e_j=\mathbf 0$, hence it converges exponentially to zero. Analogous tasks can be defined for orientation (e.g., the torso), using the angular velocity and an orientation error. The WBC \textit{minimizes the errors} between the actual and the reference task accelerations.
+\subsection{Contact and Physical Constraints}
+The contact points must remain \textit{stationary}: differentiating the condition $J_i\bnu=\mathbf 0$ gives the acceleration-level constraint\begin{equation}
+    J_i\dot\bnu+\dot J_i\bnu=\mathbf 0.
+\end{equation}
+One should also enforce the \textbf{unilateral contact} and the \textbf{Coulomb friction} constraints ($\mu$ is the friction coefficient)\begin{equation}
+    f_i^z\ge0,\quad \sqrt{(f_i^x)^2+(f_i^y)^2}\le\mu f_i^z.
+\end{equation}
+The second one defines the \textit{friction cone}, which is not affine in the forces. To obtain affine inequalities, we approximate the friction cone with an inscribed \textbf{friction pyramid}\begin{equation}
+    |f_i^x|\le\frac{\mu}{\sqrt2}f_i^z,\quad |f_i^y|\le\frac{\mu}{\sqrt2}f_i^z
+\end{equation}
+which is a conservative approximation: every force in the pyramid is also in the cone.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=1,>=stealth]
+        \draw[->] (-2.2,0)--(2.4,0) node[right] {$f_i^x$};
+        \draw[->] (0,-2.2)--(0,2.4) node[above] {$f_i^y$};
+        \draw[thick,blue!70!black,fill=blue!8] (0,0) circle (1.5);
+        \draw[thick,red!70!black,fill=red!15] (-1.0607,-1.0607) rectangle (1.0607,1.0607);
+        \draw[->] (0,0)--(-1.06,1.06);
+        \node[above left] at (-1.06,1.06) {\scriptsize $\mu f_i^z$};
+        \node[blue!70!black] at (1.45,1.45) {\footnotesize cone};
+        \node[red!70!black] at (0.55,-0.6) {\footnotesize pyramid};
+    \end{tikzpicture}
+    \caption{Section of the friction cone and of the inscribed pyramid at a given normal force $f_i^z$.}
+\end{figure}
+\noindent Finally, we impose the joint \textbf{torque bounds} and the joint \textbf{position and velocity limits} (the latter are converted into bounds on the accelerations).
+\subsection{WBC as a Quadratic Program}
+At each instant, we minimize the task acceleration errors and we regularize torques and contact forces\begin{equation}
+    \boxed{\min_{\dot\bnu,\btau,\{\mathbf f_i\}}\quad \sum_jw_j\left\|J_j\dot\bnu+\dot J_j\bnu-\mathbf a_j^*\right\|^2+\rho_\tau\|\btau\|^2+\rho_f\sum_i\|\mathbf f_i\|^2}
+\end{equation}
+subject to the \textit{full dynamics} and the above \textit{constraints}, all affine in the unknowns. The weights $w_j$ establish the relative importance of the tasks, while $\rho_\tau,\rho_f>0$ are small regularization weights.\begin{itemize}
+    \item Task tracking is \textit{soft}: if the tasks are not compatible with the constraints, they are only tracked approximately.
+    \item The feasibility of the gait (which is a property of the simplified model) \textit{does not guarantee} the feasibility of the WBC.
+    \item Apply the torques and repeat at the next instant.
+\end{itemize}
+\section{IS-MPC: an Implementation}
+An implementation of intrinsically stable MPC for humanoid locomotion is maintained by the DIAG Robotics Lab (\texttt{github.com/DIAG-Robotics-Lab/ismpc}). The current implementation includes a MuJoCo simulation and an extension of the LIP model that also allows \textit{vertical} motion of the CoM.\bigskip
+
+Some extensions of IS-MPC use \textit{feasibility} to guide the \textbf{online adaptation of footsteps and timings}, so as to increase robustness and enable locomotion on uneven terrain. Some examples are:\begin{itemize}
+    \item \textbf{Recovery from repeated pushes}: online adaptation of the gait allows the robot to recover from repeated external pushes during walking.
+    \item \textbf{Walking on stepping stones}: the controller selects feasible foot placements on disconnected terrain patches at different elevations.
+    \item \textbf{Walking on a curved staircase}: footstep adaptation accommodates changing elevations and orientations along a curved staircase.
+    \item \textbf{Joint adaptation of footsteps and timings}: footstep positions, orientations and timings are jointly adapted while traversing a winding sequence of footholds.
+\end{itemize}
