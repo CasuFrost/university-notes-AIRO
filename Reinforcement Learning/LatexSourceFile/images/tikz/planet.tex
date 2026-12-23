@@ -1,0 +1,40 @@
+% PlaNet latent dynamics model: encoder (gray), decoder and reward predictor (blue), transition (green)
+\begin{tikzpicture}[x=0.006508cm,y=-0.006508cm,
+    arr/.style={line width=0.8pt,-{Triangle[length=4.5pt,width=4.2pt]}},
+    lbl/.style={text=planettext,font=\normalsize}]
+  \definecolor{planetgreen}{HTML}{9DC284}
+  \definecolor{planetblue}{HTML}{7BA7D7}
+  \definecolor{planetgray}{HTML}{B7B7B7}
+  \definecolor{planetlight}{HTML}{EEEEEE}
+  \definecolor{planettext}{HTML}{3C3C3C}
+  \node[anchor=north west,inner sep=0pt] at (50,759)
+    {\includegraphics[width=8.942cm]{images/PlaNet_frames.png}};
+  \foreach \t/\X in {1/198.5,2/557.5,3/915.5,4/1274.5}{
+    % state, reward predictor
+    \fill[planetgreen] (\X,397.5) circle (55);
+    \node[lbl] at (\X,397.5) {$\mathsf s_{\mathsf\t}$};
+    \fill[planetblue] (\X-47,215) rectangle (\X+47,260);
+    \draw[planetblue,line width=0.8pt] (\X,268) -- (\X,333);
+    \draw[planetblue,arr] (\X,207) -- (\X,108);
+    \node[lbl] at (\X,60) {$\tilde{\mathsf r}_{\mathsf\t}$};
+    % encoder
+    \fill[planetgray] (\X-161,690) -- (\X-16,690) -- (\X-52,581) -- (\X-125,581) -- cycle;
+    \draw[planetgray,arr] (\X-88.5,754) -- (\X-88.5,701);
+    \draw[planetgray,arr] (\X-86.5,572) -- (\X-41.5,445);
+    \node[lbl] at (\X-88.5,915) {$\mathsf o_{\mathsf\t}$};
+    % decoder
+    \fill[planetblue] (\X+17.5,690) -- (\X+162.5,690) -- (\X+126.5,581) -- (\X+53.5,581) -- cycle;
+    \draw[planetblue,arr] (\X+46.5,447) -- (\X+89.5,572);
+    \draw[planetblue,arr] (\X+90,700) -- (\X+90,751);
+    \node[lbl] at (\X+90,915) {$\tilde{\mathsf o}_{\mathsf\t}$};
+  }
+  % actions and transitions
+  \foreach \t/\X in {1/198.5,2/557.5,3/915.5}{
+    \fill[planetlight] (\X+125,199.5) circle (55);
+    \node[lbl] at (\X+125,199.5) {$\mathsf a_{\mathsf\t}$};
+    \draw[planetgreen,line width=0.8pt] (\X+60.5,397.5) -- (\X+168.5,397.5);
+    \fill[planetgreen] (\X+177.5,350) rectangle (\X+220.5,444);
+    \draw[planetgreen,arr] (\X+229.5,397.5) -- (\X+299.5,397.5);
+    \draw[planetgreen,arr] (\X+156.5,258) -- (\X+198.5,342);
+  }
+\end{tikzpicture}

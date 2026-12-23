@@ -23,7 +23,7 @@ The loss $\ell$ is chosen according to the type of policy:
     \item for a \textit{stochastic} policy (discrete actions, or Gaussian policy), the \textbf{negative log-likelihood} $\ell=-\ln\pit(a_i^*\mid s_i)$, which is the maximum-likelihood estimate of the expert's conditional distribution;
     \item for a \textit{deterministic} policy $a=\mu_\btheta(s)$ with continuous actions, the \textbf{squared error} $\ell=\|\mu_\btheta(s_i)-a_i^*\|^2$.
 \end{itemize}
-In the example of a self-driving car, $\mathbf X$ is the set of images from the camera, $\mathbf Y$ the steering commands given by the expert, and the learned policy is the map from the image (state) to the steering direction (control).
+In the example of a self-driving car, the states $s_i$ are the images from the camera, the actions $a_i^*$ are the steering commands given by the expert, and the learned policy is the map from the image (state) to the steering direction (control).
 
 \subsection{Issues of Behavior Cloning}
 Behavior cloning is easy to implement and uses all the tools of supervised learning, but it has a fundamental issue. Assume that the rewards are in $[0,1]$.
@@ -173,7 +173,7 @@ that is, the difference between the feature counts of the expert and those of th
 In practice the expectation under the expert is replaced by the average feature count $\hat{\boldsymbol\phi}^*$ computed from the dataset, and the one under $\pi^t$ is computed exactly (the dynamics are known) or by sampling. The returned policy $\bar\pi$ is a \textit{mixture}: at the beginning of each episode one of the policies $\pi^0,\dots,\pi^{T-1}$ is drawn uniformly and followed for the whole episode.
 
 \begin{boxobservation}{}{}
-    In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate high-reward trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires to \textit{solve an RL problem} (the inner loop), which is expensive.
+    In deterministic MDPs the optimal solution of the problem above has a nice interpretation: it is the Boltzmann distribution over \textit{trajectories} $\rho(\tau)\propto\exp\big(\sum_h\mathbf w^\top\boldsymbol\phi(s_h,a_h)\big)$, so the expert is assumed to be exponentially more likely to generate high-reward trajectories. Maximum entropy IRL is then equivalent to the maximum-likelihood fit of $\mathbf w$ to the expert trajectories. The main drawback of IRL is that every iteration requires \textit{solving an RL problem} (the inner loop), which is expensive.
 \end{boxobservation}
 
 \section{Human-in-the-Loop Reinforcement Learning}
@@ -214,7 +214,7 @@ where $\sigma(x)=\frac{1}{1+e^{-x}}$ is the sigmoid and $R(\tau)$ is the (trajec
 \begin{equation}
     \mathcal L(R)=-\sum_{(\tau^+,\tau^-)\in\mathcal D}\ln\sigma\big(R(\tau^+)-R(\tau^-)\big).
 \end{equation}
-This is the cross-entropy loss of the previous section: a binary classifier. We then optimize $R$ with RL, as in step 4: $R$ stands in for the reward that nobody wrote. Two warnings:
+This is the cross-entropy loss of the previous section: a binary classifier. We then maximize $R$ with RL, as in step 4: $R$ stands in for the reward that nobody wrote. Two warnings:
 \begin{itemize}
     \item $R$ is determined only \textit{up to an additive constant} (only differences appear in the loss), so its zero has no meaning;
     \item $R$ is accurate where people compared things, and \textit{unconstrained elsewhere}.

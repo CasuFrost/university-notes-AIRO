@@ -1,0 +1,24 @@
+% coarse coding: overlapping circular receptive fields, the three containing the state are shaded
+\begin{tikzpicture}[x=0.008477cm,y=-0.008477cm]
+  \definecolor{cline}{RGB}{40,52,60}
+  \definecolor{cone}{RGB}{199,200,202}
+  \definecolor{ctwo}{RGB}{146,148,151}
+  \definecolor{cthree}{RGB}{35,32,33}
+  \useasboundingbox (0,0) rectangle (906,744);
+  \def\rad{126.5}
+  \def\cA{(341.5,293.5) circle (\rad)}
+  \def\cB{(496.5,293.5) circle (\rad)}
+  \def\cC{(425.5,434.5) circle (\rad)}
+  \fill[cone] \cA \cB \cC;
+  \begin{scope}\clip \cA; \fill[ctwo] \cB \cC; \end{scope}
+  \begin{scope}\clip \cB; \fill[ctwo] \cC; \end{scope}
+  \begin{scope}\clip \cA; \clip \cB; \fill[cthree] \cC; \end{scope}
+  \foreach \x/\y in {383.5/166.5,561.5/205.5,732.5/188.5,190.5/260.5,676.5/341.5,
+      254.5/438.5,569.5/487.5,732.5/484.5,192.5/585.5,385.5/584.5}
+    \draw[cline!85,line width=0.45pt] (\x,\y) circle (\rad);
+  \draw[cline,line width=0.9pt] \cA \cB \cC;
+  \node[white] at (398,336) {$\times$};
+  \node[cline] at (538,240) {\sffamily\scriptsize Y};
+  \node at (66,83) {\Large$\upomega$};
+  \node at (718,655) {\Large$\uptheta$};
+\end{tikzpicture}

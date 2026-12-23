@@ -66,10 +66,10 @@ where $t_i$ is the collection time of the $i$-th sample and $y_i^{DQN}$ is the u
 
 \paragraph{Fingerprints.} The importance ratios have \textbf{high variance}. A cheaper alternative is to make the agent's observation itself disambiguate \textit{where along the evolution of the policies} the sample comes from: the input of the Q-network is augmented with a low-dimensional \textbf{fingerprint}, that is, a compact representation of the training progress. Two quantities are used:
 \begin{itemize}
-    \item the exploration rate $\varepsilon$, which is correlated with the performance of the other agents;
+    \item the exploration rate $\epsilon$, which is correlated with the performance of the other agents;
     \item the training iteration $e$.
 \end{itemize}
-The Q-function becomes $Q(o,\varepsilon,e,a;\btheta)$: the network can learn that the same observation has different consequences depending on the stage of training of the others, and old samples are no longer ambiguous.
+The Q-function becomes $Q(o,\epsilon,e,a;\btheta)$: the network can learn that the same observation has different consequences depending on the stage of training of the others, and old samples are no longer ambiguous.
 
 \section{Multi-Agent Actor-Critic Methods}
 \subsection{Multi-Agent DDPG (MADDPG)}
@@ -92,9 +92,9 @@ for any $\pi_i\neq\pi_i'$. Hence MADDPG \textbf{reduces the variance by removing
 \end{equation}
 The critic of agent $i$ is trained by minimizing the TD error:
 \begin{equation}
-    \mathcal L(\btheta_i)=\VA_{\mathbf x,a,r,\mathbf x'}\left[\left(Q_i^{\boldsymbol\mu}(\mathbf x,a_1,\dots,a_N)-y\right)^2\right],\qquad y=r_i+\gamma\,Q_i^{\boldsymbol\mu'}(\mathbf x',a_1',\dots,a_N')\Big|_{a_j'=\boldsymbol\mu_j'(o_j)},
+    \mathcal L(\btheta_i)=\VA_{\mathbf x,a,r,\mathbf x'}\left[\left(Q_i^{\boldsymbol\mu}(\mathbf x,a_1,\dots,a_N)-y\right)^2\right],\qquad y=r_i+\gamma\,Q_i^{\boldsymbol\mu'}(\mathbf x',a_1',\dots,a_N')\Big|_{a_j'=\boldsymbol\mu_j'(o_j')},
 \end{equation}
-where the next actions $a_j'$ are computed with the \textit{target} actors $\boldsymbol\mu_j'$ of all the agents. The policy of agent $i$ is updated by the deterministic policy gradient, in which the critic observes all the actions but we differentiate only with respect to the action of agent $i$:
+where the next actions $a_j'$ are computed with the \textit{target} actors $\boldsymbol\mu_j'$ of all the agents, from the next observations $o_j'$ (contained in $\mathbf x'$). The policy of agent $i$ is updated by the deterministic policy gradient, in which the critic observes all the actions but we differentiate only with respect to the action of agent $i$:
 \begin{equation}
     \nabla_{\btheta_i}J(\boldsymbol\mu_i)=\VA_{\mathbf x,a\sim\mathcal D}\left[\nabla_{\btheta_i}\boldsymbol\mu_i(o_i)\,\nabla_{a_i}Q_i^{\boldsymbol\mu}(\mathbf x,a_1,\dots,a_N)\Big|_{a_i=\boldsymbol\mu_i(o_i)}\right].
 \end{equation}
@@ -155,7 +155,7 @@ Consider two agents with value functions $V^1(\theta^1,\theta^2)$ and $V^2(\thet
 \begin{equation}
     \left(\frac{\partial V^1(\theta^1_i,\theta^2_i)}{\partial\theta^2_i}\right)^{\!\top}\frac{\partial^2V^2(\theta^1_i,\theta^2_i)}{\partial\theta^1_i\,\partial\theta^2_i}\cdot\delta\eta,
 \end{equation}
-where $\delta$ and $\eta$ are step sizes. This term describes \textbf{how the value of an agent changes depending on the other}: it tells agent 1 in which direction to move $\theta^1$ in order to shape the learning of agent 2 in a way that is favorable to itself. The opponent's value (and the required derivatives) can be \textbf{estimated from samples}, using the policy gradient estimators of this book.
+where $\delta$ and $\eta$ are step sizes. This term describes \textbf{how the value of an agent changes depending on the other}: it tells agent 1 in which direction to move $\theta^1$ in order to shape the learning of agent 2 in a way that is favorable to itself. The opponent's value (and the required derivatives) can be \textbf{estimated from samples}, using the policy gradient estimators seen in the previous chapters.
 
 The classical example is the \textit{iterated prisoner's dilemma}: each of two prisoners can \textit{defect} (confess) or \textit{cooperate} (remain silent), and the (years in prison) outcomes are $(2,2)$ if both defect, $(0,3)$ and $(3,0)$ if only one defects, $(1,1)$ if both cooperate. Defecting is a dominant action, so two naive learners converge to mutual defection, which is worse for both than mutual cooperation. LOLA agents, knowing that their behavior influences the learning of the opponent, discover a \textit{tit-for-tat} strategy and reach cooperation.
 
@@ -223,7 +223,7 @@ The first term increases the probability of the islands where the fitness is hig
 
 \section{Emergent Behaviors}
 \subsection{Motivations}
-Up to now, non-stationarity has been presented as a problem. \textit{What if non-stationarity was actually good?} Co-adaptation and competition can lead to \textbf{arms races} that continually produce emergent skills: each new strategy of one team creates the pressure for a counter-strategy of the other, which is an \textit{implicit automatic curriculum} (\textit{autocurriculum}). This is similar to how biological life evolved on Earth.
+Up to now, non-stationarity has been presented as a problem. \textit{What if non-stationarity were actually good?} Co-adaptation and competition can lead to \textbf{arms races} that continually produce emergent skills: each new strategy of one team creates the pressure for a counter-strategy of the other, which is an \textit{implicit automatic curriculum} (\textit{autocurriculum}). This is similar to how biological life evolved on Earth.
 
 To continue indefinitely, this process needs the right conditions: at any given time, the challenges posed to each agent by (1) the other agents and (2) the environment must be \textbf{neither too easy nor too difficult} to overcome, with respect to the agent's adaptation mechanism (e.g., an RL algorithm).
 

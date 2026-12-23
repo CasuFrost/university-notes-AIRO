@@ -8,8 +8,8 @@ In the standard version of policy iteration, we update the policy in a greedy fa
     \item let $\pi_t$ be the policy at time step $t$,
     \item $Q^{\pi_t}$ is computed on all the state-action pairs $(s,a)$:
     \begin{equation}
-        Q^\pi(s,a)=r(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}[V^\pi(s')]=
-        r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\pi(s')
+        Q^{\pi_t}(s,a)=r(s,a)+\gamma\VA_{s'\sim p(\cdot\mid s,a)}[V^{\pi_t}(s')]=
+        r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^{\pi_t}(s')
     \end{equation}
     \item the policy is improved by changing its behavior on each state $s$:
     \begin{equation}
@@ -296,7 +296,7 @@ In a practical scenario, how can we know that a certain value of $n$ is the best
 The $\lambda$-return method averages the returns for all the values of $n$, theoretically from $n=1$ to $n=\infty$. After having chosen a constant $\lambda\in[0,1]$ we compute the weighted average as:\begin{equation}
     \boxed{y = G_t^\lambda = (1-\lambda)\sum_{n=1}^{\infty} \lambda^{n-1} G_t^{(n)}}
 \end{equation}
-Each return $G_t^{(n)}$ is multiplied by the weight $(1-\lambda)\lambda^{n-1}$. As you move to the right in the diagram (increasing $n$, i.e., looking further into the future), the weight decreases by a factor of $\lambda$ at each step. Factor $(1-\lambda)$ is needed to normalize the geometric series, ensuring the weights sum to $1$; note that the return $y = G_t^\lambda$ can take arbitrary real values, not necessarily in $[0,1]$.\bigskip 
+Each return $G_t^{(n)}$ is multiplied by the weight $(1-\lambda)\lambda^{n-1}$. As $n$ increases (i.e., looking further into the future), the weight decreases by a factor of $\lambda$ at each step. Factor $(1-\lambda)$ is needed to normalize the geometric series, ensuring the weights sum to $1$; note that the return $y = G_t^\lambda$ can take arbitrary real values, not necessarily in $[0,1]$.\bigskip 
 
 In a finite episode terminating at step $k$, all returns with $n \ge k-t$ coincide with the full Monte-Carlo return. To ensure the weights still sum to $1$, all the remaining weight in the tail is assigned to the final term (the one reaching the terminal state), which in fact equals $\lambda^{k-t-1}$.\begin{itemize}
     \item If $\lambda =0$, we obtain exactly the Temporal Difference method $TD(0)$.
@@ -304,9 +304,9 @@ In a finite episode terminating at step $k$, all returns with $n \ge k-t$ coinci
 \end{itemize}
 This formulation of the $\lambda$-return method is called \textbf{forward-view}; to compute the label we need the weighted average of all the $n$-step returns within the current episode, looking forward to the terminal state. This cannot be applied online, since to update the value function we would need to wait until the end of the episode.
 \subsection{Backward-View and Eligibility Traces}
-During the execution of an episode, instead of waiting the end to update $\hat V(s_t)$, we compute the immediate temporal difference error $\delta_t=r_t+\gamma \hat V(s_{t+1})-\hat V(s_{t})$  and we \textbf{propagate it backwards}, to the states visited in the previous time steps.
+During the execution of an episode, instead of waiting for the end to update $\hat V(s_t)$, we compute the immediate temporal difference error $\delta_t=r_t+\gamma \hat V(s_{t+1})-\hat V(s_{t})$  and we \textbf{propagate it backwards}, to the states visited in the previous time steps.
 
-Before explaining how this is done we introduce the \textbf{Eligibility Traces}, this is a function $E_t(s)$ (to be updated at every time step) that assign a credit to each state.\begin{boxdefinition}{Eligibility Traces}{ET}
+Before explaining how this is done we introduce the \textbf{Eligibility Traces}, this is a function $E_t(s)$ (to be updated at every time step) that assigns a credit to each state.\begin{boxdefinition}{Eligibility Traces}{ET}
    $E_t(s)$ measures how ``eligible'' the state $s$ is to receive an update: the more recent it is and the more times it has been visited, the higher its trace.
    \begin{equation}
     E_t(s)=\begin{cases}
@@ -314,7 +314,7 @@ Before explaining how this is done we introduce the \textbf{Eligibility Traces},
         \gamma\lambda E_{t-1}(s)&\text{if }s\neq s_t
     \end{cases}.
    \end{equation}
-   Can be rewritten using the indicator function:\begin{equation}
+   It can be rewritten using the indicator function:\begin{equation}
      E_t(s)=\gamma\lambda E_{t-1}(s)+\mathbb 1(s=s_t)
    \end{equation}
 \end{boxdefinition}
@@ -326,14 +326,14 @@ The $n$-step bootstrapping is modified by using these eligibility traces, at eac
     \right)}_{\delta_t}E_t(s), \qquad \forall s\in S}
 \end{equation}
 the eligibility trace of state $s$ acts as a weight that decides how much responsibility to attribute to state $s$ for the mistake it just made: the more recently (and frequently) you visited $s$, the larger $E_t(s)$ is and the larger the correction will be.
-The eligibility traces takes into account both the \textbf{recency} and \textbf{frequency}.  This is also called \textbf{backward-view} of the $n$-step bootstrapping.
+The eligibility traces take into account both the \textbf{recency} and \textbf{frequency}.  This is also called \textbf{backward-view} of the $n$-step bootstrapping.
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.6\textwidth]{images/Eligibility.png}
+    \input{images/tikz/eligibility}
     \caption{The graph above shows the visits over time to the state, the graph below the evolution over time of its eligibility trace.}
 \end{figure}
 \noindent At the beginning, all the states are initialized as $E_{-1}(s)=0$.\begin{itemize}
-    \item If $\lambda=0$ the decay term $\gamma\lambda E_{t-1}(s)$ vanishes completely. Only the indicator function $\mathbb 1(s_t = s)$ remains. Since the eligibility trace is non-zero (and equal to $1$) only for the current state $s_t$, the global update of $TD(\lambda)$ only modifies $\hat V(s_t)$, the method reduced to the classical $TD(0)$.
+    \item If $\lambda=0$ the decay term $\gamma\lambda E_{t-1}(s)$ vanishes completely. Only the indicator function $\mathbb 1(s_t = s)$ remains. Since the eligibility trace is non-zero (and equal to $1$) only for the current state $s_t$, the global update of $TD(\lambda)$ only modifies $\hat V(s_t)$, the method reduces to the classical $TD(0)$.
     \item If $\lambda=1$ and $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the sum of discounted TD errors equals the Monte-Carlo error:
     \begin{align}
 &\sum_{i=t}^{k-1} \gamma^{i-t} \delta_i = \delta_t + \gamma\delta_{t+1} + \gamma^2\delta_{t+2} + \dots + \gamma^{k-1-t}\delta_{k-1} \nonumber \\
@@ -342,13 +342,13 @@ The eligibility traces takes into account both the \textbf{recency} and \textbf{
 &= G_t - \hat{V}(s_t).
 \end{align}
 \end{itemize}
-The backward-view of the $n$-step bootstrapping can be used in practice instead of the forward-view? Are the two methods equivalent?
+Can the backward-view of the $n$-step bootstrapping be used in practice instead of the forward-view? Are the two methods equivalent?
 \begin{boxtheorem}{Forward and Backward View Equivalence}{}
     For any state $s$, when $\hat{V}$ is held fixed during the episode (offline updates, with $\hat{V}(s_k)=0$ at the terminal state $s_k$), the total sum of corrections calculated over an entire episode (from $t=0$ to $k-1$) is identical in the two methods (for online updates, the equivalence holds approximately for small $\alpha$): 
     \begin{equation}
     \sum_{t=0}^{k-1} \alpha \delta_t E_t(s) = \sum_{t=0}^{k-1} \alpha \big(G_t^\lambda - \hat V(s_t)\big) \mathbb 1(s_t = s)\end{equation}\begin{itemize}
         \item left member: At each step $t$, the local TD error $\delta_t$ is multiplied by the eligibility trace $E_t(s)$ and accumulated.
-        \item right member: Every time the state $s$ is visited (condition verified by the indicator function $\mathbb 1(s_t = s)$), the difference between the theoretical return $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
+        \item right member: Every time the state $s$ is visited (condition verified by the indicator function $\mathbb 1(s_t = s)$), the difference between the $\lambda$-return ($G_t^\lambda$) and the current estimate $\hat V(s_t)$ is calculated. 
     \end{itemize}
 \end{boxtheorem}
 \noindent\textit{Proof}:
@@ -356,10 +356,13 @@ The backward-view of the $n$-step bootstrapping can be used in practice instead 
 &\sum_{t=0}^{k-1} \alpha \left( G_t^\lambda - \hat{V}(s_t) \right) \mathbb 1(s_t = s)
 \\ =& \alpha \sum_{t=0}^{k-1} \mathbb 1(s_t = s)
 \left[ (1 - \lambda) \sum_{n=1}^{k-t-1} \lambda^{n-1} \left( G_t^{(n)} - \hat{V}(s_t) \right)
-+ \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right] \\
-=& \alpha \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m
++ \lambda^{k-t-1} \left( G_t - \hat{V}(s_t) \right) \right]
 \end{align}
-using $ G_t^{(n)} - \hat V(s_t) = \textstyle\sum_{m=t}^{t+n-1} \gamma^{m-t}\delta_m$:
+using $ G_t^{(n)} - \hat V(s_t) = \textstyle\sum_{m=t}^{t+n-1} \gamma^{m-t}\delta_m$ (and $G_t - \hat V(s_t) = \textstyle\sum_{m=t}^{k-1} \gamma^{m-t}\delta_m$):
+\begin{align}
+= \alpha \sum_{t=0}^{k-1} \mathbb 1(s_t = s) \sum_{m=t}^{k-1} (\gamma \lambda)^{m-t} \delta_m
+\end{align}
+by exchanging the order of the two sums:
 \begin{align}
 = \alpha \sum_{m=0}^{k-1} \delta_m \sum_{t=0}^{m} (\gamma \lambda)^{m-t} \mathbb 1(s_t = s)
 = \sum_{t=0}^{k-1} \alpha \delta_t E_t(s)
@@ -392,7 +395,7 @@ using $ G_t^{(n)} - \hat V(s_t) = \textstyle\sum_{m=t}^{t+n-1} \gamma^{m-t}\delt
 \end{algorithm}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{images/sarsa.png}
+    \input{images/tikz/sarsa}
 \end{figure}
 \section{Expected Updates}
 Temporal difference and Monte Carlo methods differ in the ``depth'' of the trajectory considered for the update; instead of going deeper, we can go ``wider''. This method is called \textbf{Expected Updates}. It is computationally heavier and \textit{requires} knowledge of the policy distribution $\pi(a\mid s)$. It is an extension of $n$-step bootstrapping for the state-action value function: at the last step, instead of using the previous value of $\hat Q$ for a single sampled action, we consider the expected value over all actions. The standard bootstrapped target is:
@@ -485,8 +488,8 @@ A way to increase the ``resolution'' of the discretization without increasing $n
     \hfill
     \begin{minipage}[t]{0.48\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/coarse.png}
-        \caption{Coarse coding}
+        \input{images/tikz/coarse}
+        \caption{Coarse coding.}
         \label{coarse_grid}
     \end{minipage}
 \end{figure}
@@ -523,14 +526,14 @@ Now that we have defined how a feature vector $\boldsymbol{\phi}(s)$ may be cons
 \end{align}
 These approximators can be a linear function of $\mathbf w$, a neural network, a decision tree or a $K$-nearest neighbors model. 
 
-Consider the value function: after defining the structure $\hat V(s;\mathbf w)$ and given a dataset $\mathcal D=\{(s_i,y_i)\}_{i=1}^n$, we want to find the weights that minimize the mean squared error:\begin{equation}
-    J(\mathbf w)=\sum_{i=1}^n d(s_i)\left(
+Consider the value function: after defining the structure $\hat V(s;\mathbf w)$ and given a dataset $\mathcal D=\{(s_i,y_i)\}_{i=1}^N$, we want to find the weights that minimize the mean squared error:\begin{equation}
+    J(\mathbf w)=\sum_{i=1}^N d(s_i)\left(
         y_i-\hat V(s_i;\mathbf w)
     \right)^2
 \end{equation}
-where $d(s)$ is a distribution over the states. Similarly, for the function $Q$, given $\mathcal D=\{(s_i,a_i,y_i)\}_{i=1}^n$:
+where $d(s)$ is a distribution over the states. Similarly, for the function $Q$, given $\mathcal D=\{(s_i,a_i,y_i)\}_{i=1}^N$:
     \begin{equation}\label{MSE}
-    J(\mathbf w)=\sum_{i=1}^n d(s_i,a_i)\left(
+    J(\mathbf w)=\sum_{i=1}^N d(s_i,a_i)\left(
         y_i-\hat Q(s_i,a_i;\mathbf w)
     \right)^2
 \end{equation}
@@ -598,7 +601,7 @@ be the labels; the optimal value for $\mathbf w$ is\begin{equation}
 \end{equation}
 $\Phi^\# = (\Phi^\top \Phi)^{-1} \Phi^\top$ is the left pseudo-inverse of $\Phi$ (for full column-rank matrices); as known from robotics, it provides the exact least-squares solution to an overdetermined linear system by minimizing a convex quadratic objective.
 \section{Off-Policy Training}
-We mainly talked about \textit{On-Policy} methods (like SARSA), which, during exploration, update the estimate of $Q$ with each new explored state. Off-Policy methods, on the other hand, use generated trajectories to update the estimate: they first create a dataset and then solve an error minimization problem on it:\begin{quote}
+We mainly talked about \textit{On-Policy} methods (like SARSA), which, during exploration, update the estimate of $Q$ with each new explored state. Off-Policy methods, on the other hand, estimate the value of a target policy $\pi$ using trajectories generated by a different behavior policy $\mu$; for instance, they can first create a dataset and then solve an error minimization problem on it:\begin{quote}
     An example could be to use a particularly exploratory policy to obtain state-action-label samples, and then fit a function on these samples.
 \end{quote}
 Off-Policy methods have particular advantages:\begin{itemize}
@@ -686,7 +689,7 @@ Convolutional neural networks are very popular in reinforcement learning; the re
 The agent that tries to learn a policy for Atari games uses as state $s$ directly the pixels of the screen (more precisely, a stack of the screen pixels of the last four frames), processed through a convolutional neural network, producing an estimation of $Q(s,a)$.
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{images/CNN.png}
+    \input{images/tikz/cnn}
 \end{figure}
 For example, the deep neural network can take this stack as input, and produce $k$ real numbers as output, each output being the estimated state-action value function for each of the $k$ actions.\bigskip
 
@@ -744,7 +747,7 @@ The problem arises from the fact that the same estimate (based on the same sampl
      Since $\hat Q_2$ has statistical errors independent of $\hat Q_1$, on average it will not overestimate the value of $a^*$: \[\VA[\hat Q_2(s', a^*) \mid a^*] = Q^*(s', a^*).\]
      \item At each step (or episode), only one of the two estimates is randomly updated (with probability $50\%$), exchanging the roles of $\hat Q_1$ and $\hat Q_2$.
 \end{itemize}
-This method is called \textbf{Double Q-Learning}, and for tabular approximations of $Q$ is described in detail in Algorithm \ref{alg:DQL}.
+This method is called \textbf{Double Q-Learning}, and for tabular approximations of $Q$ it is described in detail in Algorithm \ref{alg:DQL}.
 \begin{algorithm}[H]
 \caption{Double Q-Learning}\label{alg:DQL}
 \begin{algorithmic}[1]
@@ -767,7 +770,7 @@ This method is called \textbf{Double Q-Learning}, and for tabular approximations
 \end{algorithm}
 It introduces a computational compromise: maintaining two value functions doubles the memory occupation (two tables or two networks), but leaves the computational cost per single step practically unchanged, since at each iteration only one of the two estimates is updated.\bigskip
 
-It easy straightforward to extend deep Q-learning to DQN, defining \textbf{Double Deep Q-Network (DDQN)}, recall that in deep Q-network there are two set of weights, $\mathbf w$ and $\mathbf w^-$, these two define the two estimation of $Q$ that are used in double Q-learning, the update of the weights is given by:\begin{equation}
+It is straightforward to extend double Q-learning to DQN, defining the \textbf{Double Deep Q-Network (DDQN)}: recall that in a deep Q-network there are two sets of weights, $\mathbf w$ and $\mathbf w^-$, these two define the two estimates of $Q$ that are used in double Q-learning. The update of the weights is given by:\begin{equation}
    \boxed{\Delta \mathbf{w} = \alpha \Big( r + \gamma \overbrace{\hat{Q}\big( s', \underbrace{\arg\max_{a'} \hat{Q}(s', a'; \mathbf{w})}_{\text{Action selection: } \mathbf{w}}; \mathbf{w}^- \big)}^{\text{Action evaluation: } \mathbf{w}^-} - \hat{Q}(s, a; \mathbf{w}) \Big) \nabla_{\mathbf{w}} \hat{Q}(s, a; \mathbf{w})}.
 \end{equation}
 \subsection{Prioritized Experience Replay}

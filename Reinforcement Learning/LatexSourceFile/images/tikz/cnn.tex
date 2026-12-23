@@ -1,0 +1,36 @@
+% DQN architecture (Mnih et al.): input stack, two convolutional layers, two fully-connected layers
+\begin{tikzpicture}[x=0.008969cm,y=-0.008969cm,font=\sffamily\footnotesize,
+    map/.style={draw=black,fill=cnnblue,line width=0.6pt},
+    conn/.style={line width=1.1pt,line join=round}]
+  \definecolor{cnnblue}{RGB}{141,212,251}
+  % input: stack of 4 frames
+  \foreach \i in {0,...,3}
+    \draw[map] (21+18.5*\i,244+18.5*\i) rectangle ++(189,189);
+  \draw[map] (165,392) rectangle (232,458);
+  % first convolutional layer
+  \foreach \i in {0,...,13}
+    \draw[map] (368+19*\i,171+19*\i) rectangle ++(107,107);
+  \draw[conn] (232,392) -- (692,498) -- (232,458);
+  \draw[map] (683,437) rectangle (712,466);
+  % second convolutional layer
+  \foreach \i in {0,...,21}
+    \draw[map] (726+19.05*\i,80+19*\i) rectangle ++(67,67);
+  \draw[conn] (712,437) -- (1175,498) -- (712,466);
+  % fully-connected layers
+  \draw[map] (1088,111) -- (1150,111) -- (1525,478) -- (1463,480) -- cycle;
+  \draw[map] (1447,150) -- (1495,137) -- (1725,365) -- (1678,378) -- cycle;
+  \draw[conn] (793,80) -- (1088,111);
+  \draw[conn] (1193,546) -- (1463,480);
+  \draw[conn] (1150,111) -- (1447,150);
+  \draw[conn] (1525,478) -- (1678,378);
+  % labels
+  \node at (112,192) {4x84x84};
+  \node at (425,124) {16 8x8 filters};
+  \node at (750,44) {32 4x4 filters};
+  \node at (1100,67) {256 hidden units};
+  \node[align=center] at (1488,72) {Fully-connected linear\\output layer};
+  \node[align=center] at (180,567) {Stack of \textit{4} previous\\frames};
+  \node[align=center] at (660,593) {Convolutional layer\\of rectified linear units};
+  \node[align=center] at (1145,600) {Convolutional layer\\of rectified linear units};
+  \node[align=center] at (1520,560) {Fully-connected layer\\of rectified linear units};
+\end{tikzpicture}

@@ -100,7 +100,7 @@ This comes from a union bound over the $K$ arms, which is why $\frac{2}{\delta}$
 Figure \ref{img:Hoeffding_multi} qualitatively shows an example of how the Explore \& Commit algorithm would fail: in this case we would choose the arm $a_2$ as the sample mean $\hat\mu_2$ is higher than the sample mean of the other arms, but we can clearly see how the true mean $\mu_3$ of arm $a_3$ is higher than the true mean $\mu_2$ of the arm $a_2$. If we choose the arm $a_2$, the loss of accumulated reward due to this suboptimal decision is called \textbf{regret} and is equal to:\begin{equation}
     \text{Regret}_{exploit}=(T-NK)(\mu_3-\mu_2)
 \end{equation} 
-where $T-NK$ is the number of remaining steps dedicated to exploitation (total steps $T$ minus those used to explore $NK$). The difference $(\mu_3-\mu_2)$ is small, at most twice the width of the confidence ranges.
+where $T-NK$ is the number of remaining steps dedicated to exploitation (total steps $T$ minus those used to explore $NK$). The difference $(\mu_3-\mu_2)$ is small, at most twice the radius (half-width) of the confidence intervals.
 
 Since we assumed that the reward range is $[0,1]$, the maximum loss for a single round is at most 1, so the regret accumulated in the exploration phase is bounded above by:\begin{equation}
      \text{Regret}_{explore}\le N(\underbrace{K-1}_{\text{one is optimal}})\le NK.
@@ -115,7 +115,7 @@ where, with probability at least $1-\delta$,\begin{align}
      \left[\hat \mu_{\hat I}-\sqrt{\frac{\ln(\nicefrac{2K}{\delta})}{2N}}\right]\\ 
      =&\underbrace{\hat\mu_{I^*}-\hat\mu_{\hat I}}_{\le 0}+2\sqrt{\frac{\ln(\nicefrac{2K}{\delta})}{2N}}\le 2\sqrt{\frac{\ln(\nicefrac{2K}{\delta})}{2N}}
 \end{align}
-hence, with probability at least $1 - \delta$, the regret is at most twice our confidence interval:\begin{equation}
+hence, with probability at least $1 - \delta$, the regret at each exploitation step is at most twice the radius of our confidence interval:\begin{equation}
   \boxed{\Prob\left( \text{Regret}_{exploit}\le2T\sqrt{\frac{\ln(\nicefrac{2K}{\delta})}{2N}}\right)\ge 1-\delta}.
 \end{equation}
 The total regret is\begin{equation}
@@ -232,7 +232,7 @@ hence from Equation \eqref{specific} we have:\begin{equation}
      \sum_{i=1}^{K}\sum_{k=1}^{N_T(i)}{\frac{1}{\sqrt k}}\le  
      2\sum_{i=1}^{K}\sqrt{N_T(i)}.
 \end{equation}
-Since  $\sum_i N_T(i) =T$, by the Jensen's inequality (concavity of $\sqrt\cdot$) we have:\begin{equation}
+Since  $\sum_i N_T(i) =T$, by Jensen's inequality (concavity of $\sqrt\cdot$) we have:\begin{equation}
     2\sum_{i=1}^{K}\sqrt{N_T(i)}=2K \left( \frac{1}{K} \sum_{i=1}^K \sqrt{N_T(i)} \right) \le2 K \sqrt{\frac{1}{K} \sum_{i=1}^K N_T(i)} = 2K \sqrt{\frac{T}{K}} = 2\sqrt{KT}.
 \end{equation}
 So:\begin{equation}
@@ -316,7 +316,7 @@ at each time step $t$ the estimator assigns zero to all the entries of $\mathbf 
 \EndFor
 \end{algorithmic}
 \end{algorithm}
-\noindent\textbf{About the estimator}: We want to give a description of how the estimator $\mathbf r_t$ works. There are $N$ vectors $\mathbf r_0,\mathbf r_1,\mathbf r_2\dots,\mathbf r_{N-1}$, each of dimension $|A|$ (the number of possible actions). For a given time step $t$, $\mathbf r_t$ is zero on each action, except for the action chosen at time $t$. For example, if $a_0=1$, $a_1=2$, $a_t=k$ and $a_{N-1}=|A|$, we have
+\noindent\textbf{About the estimator}: We want to give a description of how the estimator $\mathbf r_t$ works. There are $N$ vectors $\mathbf r_0,\mathbf r_1,\mathbf r_2,\dots,\mathbf r_{N-1}$, each of dimension $|A|$ (the number of possible actions). For a given time step $t$, $\mathbf r_t$ is zero on each action, except for the action chosen at time $t$. For example, if $a_0=1$, $a_1=2$, $a_t=k$ and $a_{N-1}=|A|$, we have
 \begin{equation}
     \mathbf r_0=\begin{pmatrix}
         \nicefrac{r_0}{p(a_0)}\\ 0\\ \vdots\\ 0\\ \vdots\\ 0

@@ -115,7 +115,7 @@ Let's see how we can compute the gradient of its logarithm (assuming that the tr
 \begin{equation}
     \nabla_\btheta\log\rho_\btheta(\tau^{(i)})=
     \nabla_\btheta\log\left[
-        \mu(s_0)\prod_{t=0}^{T-1}\pit(a_t\mid s_t)\underbrace{p(s_{t+1}\mid s_t,a_t)}_{\text{dynamic model}}
+        \mu(s_0)\prod_{t=0}^{T-1}\pit(a_t\mid s_t)\underbrace{p(s_{t+1}\mid s_t,a_t)}_{\text{dynamics model}}
     \right].
 \end{equation}
 We can bring the logarithm inside, and the product becomes a sum:
@@ -160,7 +160,7 @@ How do we compute $Q^\pit(s,a)$ in Equation \eqref{PG_theorem}? This is a famili
 \noindent $G_t$ at each iteration is computed backwards:\begin{equation}
     G_t = r_{t+1}+\gamma G_{t+1}.
 \end{equation}
-Furthermore, we are assuming that the parametrized policy $\pi_\btheta$ that we chosen can be differentiated (i.e., we can compute $\nabla_\btheta \log \pit$).
+Furthermore, we are assuming that the parametrized policy $\pi_\btheta$ that we have chosen can be differentiated (i.e., we can compute $\nabla_\btheta \log \pit$).
 \subsection{Baseline in the Gradient}
 As we discussed in Chapter \ref{chap:API}, the Monte-Carlo return $G$ suffers from high variance. To reduce it, we introduce a \textit{baseline} $\blueText{b(s)}$, that is, a function of the state $s$ alone (it must not depend on the action). The baseline reduces variance in policy gradient methods by providing a reference point against which the sampled returns are compared, while leaving the gradient unbiased. The gradient becomes:
 \begin{equation}
@@ -174,7 +174,7 @@ that is
 \end{equation}
 Does the term $\greenText{\nabla_\btheta \ln \pit(a \mid s)\, b(s)}$ introduce a bias? For the baseline not to alter the expected value of the gradient, by linearity of expectation it suffices to show that $\VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]$ equals zero.
 \begin{boxtheorem}{Baseline Unbiasedness}{}
-    The baseline $b(s)$ do not introduce a bias in the gradient:\begin{equation}
+    The baseline $b(s)$ does not introduce a bias in the gradient:\begin{equation}
         \VA_{s,a \sim d_\mu^{\pit}} \left[\nabla_\btheta \ln \pit(a \mid s)\, b(s) \right]=\mathbf 0.
     \end{equation}
 \end{boxtheorem}
@@ -197,7 +197,7 @@ A common choice for the baseline is the value function, $b(s)=V^\pit(s)$; hence,
     &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \, (Q^{\pit}(s,a)-V^\pit(s)) \right]\\
     &= \frac{1}{1-\gamma} \VA_{s,a \sim d_\mu^{\pit}} \left[ \nabla_\btheta \ln \pit(a \mid s) \, A^\pit(s,a) \right].
 \end{align}
-$Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b_\w(s)$, which is in turn a function parameterized by $\w$ which must approximate $V^\pit$, so its parameters must be updated as well at each iteration.
+$Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it measures how good an action is compared to the average value of the state. Algorithm \ref{alg:REINFORCE_baseline} describes the REINFORCE algorithm with the addition of the baseline $b_\w(s)$, which is in turn a function parametrized by $\w$ which must approximate $V^\pit$, so its parameters must be updated as well at each iteration.
 \begin{algorithm}[H]
 \caption{REINFORCE with Baseline}\label{alg:REINFORCE_baseline}
 \begin{algorithmic}[1]
@@ -214,7 +214,7 @@ $Q^{\pit}(s,a)-V^\pit(s)$ is the \textbf{advantage function} $A^\pit(s,a)$; it m
 \end{algorithm}
 \noindent $G_t$ is an approximation of $Q^\pit(s_t,a_t)$
  while $b_\w(s_t)$ is an approximation of $V^\pit(s_t)$, hence $G_t-b_\w(s_t)$ is the approximation of $A^\pit$.\section{The Actor-Critic Algorithm}
-The REINFORCE algorithm still has high variance, since it derives from the Monte-Carlo method. Instead of waiting for the end of an episode to obtain the sample $G$, in the policy gradient theorem \ref{def:PG_teo} we replace the true state-action value $Q^\pit(s,a)$ with a parametrized estimate $Q_\w(s,a)$, defined by a second set of parameters $\w$:
+The REINFORCE algorithm still has high variance, since it derives from the Monte-Carlo method. Instead of waiting for the end of an episode to obtain the sample $G$, in the policy gradient Theorem \ref{def:PG_teo} we replace the true state-action value $Q^\pit(s,a)$ with a parametrized estimate $Q_\w(s,a)$, defined by a second set of parameters $\w$:
 \begin{equation}
     Q^\pit(s,a)\approx Q_\w(s,a).
 \end{equation}
@@ -431,7 +431,7 @@ How can we solve the optimization problem over the trust region? The trajectory 
         \VA_{a\sim\pi_t(\cdot\mid s)}\left[
             A^{\pi_t}(s,a)
         \right]
-    \right]}}_{\text{advantage against itself: }\mathbf 0}+
+    \right]}}_{\text{advantage against itself: }0}+
     \overbrace{\underbrace{(\btheta-\btheta_t)}_{\Delta\btheta}{}^\top\VA_{s\sim d_\mu^{\pi_t}}\left[
         \VA_{a\sim\pi_t(\cdot\mid s)}\left[
             \nabla_\btheta\ln\pi_t(a\mid s)A^{\pi_t}(s,a)
@@ -713,7 +713,7 @@ where the \textit{clipping operator} (also called clamping operator) is defined 
 The optimization problem becomes:\begin{equation}
     \operatorname*{arg\,max}_{{\btheta}} L^{\text{clip}}(\btheta).
 \end{equation}
-Although PPO-Clip removes the explicit Kullback--Leibler (KL) penalty from its objective function, it implicitly bounds $\mathrm{KL}(\pi_t \,\|\, \pi_{\boldsymbol{\theta}})$ by directly constraining the probability ratio $r_t(\boldsymbol{\theta}) = \frac{\pi_{\boldsymbol{\theta}}(a \mid s)}{\pi_t(a \mid s)}$ within the interval $[1 - \epsilon, 1 + \epsilon]$.
+Although PPO-Clip removes the explicit Kullback--Leibler (KL) penalty from its objective function, it implicitly limits $\mathrm{KL}(\pi_t \,\|\, \pi_{\boldsymbol{\theta}})$ by removing the incentive to push the probability ratio $r_t(\boldsymbol{\theta}) = \frac{\pi_{\boldsymbol{\theta}}(a \mid s)}{\pi_t(a \mid s)}$ outside the interval $[1 - \epsilon, 1 + \epsilon]$ (the ratio itself is not constrained).
 \begin{itemize}
     \item \textbf{Pros:}
     \begin{itemize}
@@ -835,7 +835,7 @@ In classical reinforcement learning, the agent seeks only to maximize the (disco
     \begin{equation}
         \ln \pit(a \mid s) = \ln \mathcal{N}\big(\mathbf{u} \mid \boldsymbol{\mu}_\btheta(s), \operatorname{diag}(\boldsymbol{\sigma}_\btheta^2(s))\big) - \sum_{i} \ln\big(1 - \tanh^2(u_i)\big).
     \end{equation}
-    \item \textbf{Automatic Temperature Tuning:} Rather than fixing $\alpha$ manually, modern SAC implementations optimize $\alpha$ automatically via gradient descent to keep the expected policy entropy close to a predefined target threshold $\bar{\mathcal{H}}$ (typically set to $-\dim(\mathcal{A})$):
+    \item \textbf{Automatic Temperature Tuning:} Rather than fixing $\alpha$ manually, modern SAC implementations optimize $\alpha$ automatically via gradient descent to keep the expected policy entropy close to a predefined target threshold $\bar{\mathcal{H}}$ (typically set to $-\dim(A)$):
     \begin{equation}
         J(\alpha) = \VA_{s \sim \mathcal{D}, \, a \sim \pit(\cdot \mid s)} \left[ -\alpha \big( \ln \pit(a \mid s) + \bar{\mathcal{H}} \big) \right].
     \end{equation}

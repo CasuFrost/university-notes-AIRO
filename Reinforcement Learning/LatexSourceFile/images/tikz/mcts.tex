@@ -1,0 +1,62 @@
+% the four steps of Monte Carlo Tree Search
+\begin{tikzpicture}[x=0.007656cm,y=-0.007656cm,
+    nd/.style={circle,draw=mctsdark,line width=0.75pt,fill=mctsnode,minimum size=0.29cm,inner sep=0pt},
+    hl/.style={nd,fill=mctslight},
+    edge/.style={draw=mctsdark,line width=0.65pt},
+    hedge/.style={draw=mctsblue,line width=1.5pt},
+    loop/.style={draw=mctsnavy,line width=0.85pt,rounded corners=1mm},
+    tip/.style={-{Stealth[length=6pt,width=6pt]}}]
+  \definecolor{mctsnavy}{HTML}{0B1A38}
+  \definecolor{mctsdark}{HTML}{0B1020}
+  \definecolor{mctsbox}{HTML}{0563CB}
+  \definecolor{mctsblue}{HTML}{0A5BD0}
+  \definecolor{mctsnode}{HTML}{F5F5F7}
+  \definecolor{mctslight}{HTML}{A0CFFE}
+  \node[mctsnavy,font=\sffamily\bfseries\Large] at (836,50) {The Four Steps of Monte Carlo Tree Search};
+  % repeat loop
+  \draw[loop,tip] (585,163) -- (28,163) -- (28,285);
+  \draw[loop] (28,280) -- (28,312) -- (93,312);
+  \draw[loop,tip] (1618,312) -- (1645,312) -- (1645,232);
+  \draw[loop] (1645,237) -- (1645,163) -- (1087,163);
+  \fill[mctsbox,rounded corners=3.5mm] (585,118) rectangle (1087,208);
+  \node[text=white,font=\sffamily\bfseries\large] at (836,163) {Repeat};
+  % the four steps
+  \foreach \xa/\xb/\name in {93/418/Selection,485/810/Expansion,875/1198/Simulation,1259/1618/Backpropagation}{
+    \fill[mctsbox,rounded corners=2.5mm] (\xa,270) rectangle (\xb,350);
+    \node[text=white,font=\sffamily\bfseries\small,text height=1.6ex,text depth=0.45ex] at ({(\xa+\xb)/2},310) {\name};
+  }
+  \foreach \xa/\xb in {422/482,813/871,1203/1256}
+    \draw[loop,tip] (\xa,312) -- (\xb,312);
+  % \mctstree{root x}: places the nodes of the common tree (r, c1..c3, g1..g5, l1, l2, n) and draws its edges
+  \def\mctstree#1{%
+    \coordinate (r) at (#1,405);
+    \coordinate (c1) at (#1-102,484); \coordinate (c2) at (#1,484); \coordinate (c3) at (#1+100,484);
+    \coordinate (g1) at (#1-160,566); \coordinate (g2) at (#1-103,566); \coordinate (g3) at (#1-44,566);
+    \coordinate (g4) at (#1+66,566);  \coordinate (g5) at (#1+142,566);
+    \coordinate (l1) at (#1-78,640);  \coordinate (l2) at (#1-8,640);
+    \coordinate (n) at (#1-78,715);
+    \foreach \a/\b in {r/c1,r/c2,r/c3,c1/g1,c1/g2,c1/g3,c3/g4,c3/g5,g3/l1,g3/l2}
+      \draw[edge] (\a) -- (\b);}
+  % selection
+  \mctstree{247}
+  \draw[hedge] (r) -- (c1) -- (g3) -- (l1);
+  \foreach \v in {r,c2,c3,g1,g2,g4,g5,l2} \node[nd] at (\v) {};
+  \foreach \v in {c1,g3,l1} \node[hl] at (\v) {};
+  % expansion
+  \mctstree{642}
+  \draw[hedge] (l1) -- (n);
+  \foreach \v in {r,c1,c2,c3,g1,g2,g3,g4,g5,l1,l2} \node[nd] at (\v) {};
+  \node[hl] at (n) {};
+  % simulation
+  \mctstree{1042}
+  \draw[hedge] (l1) -- (n);
+  \draw[mctsblue,line width=1.5pt,line cap=round]
+    plot[domain=735:900,samples=80] ({966+21*sin(deg(2*pi*(\x-735)/77))},\x);
+  \foreach \v in {r,c1,c2,c3,g1,g2,g3,g4,g5,l1,l2} \node[nd] at (\v) {};
+  \node[hl] at (n) {};
+  % backpropagation
+  \mctstree{1449}
+  \draw[hedge] (r) -- (c1) -- (g3) -- (l1) -- (n);
+  \foreach \v in {c2,c3,g1,g2,g4,g5,l2} \node[nd] at (\v) {};
+  \foreach \v in {r,c1,g3,l1,n} \node[hl] at (\v) {};
+\end{tikzpicture}

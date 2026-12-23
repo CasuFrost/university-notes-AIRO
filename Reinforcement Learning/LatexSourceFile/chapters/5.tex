@@ -1,5 +1,5 @@
 \chapter{Model-Based Reinforcement Learning}
-In real systems, like biped robots, it is almost impossible to write out the exact equations that describe the motion of the system (the transition function in an MDP), however, we can make the robot interact with the environment, collect data from its experiences, and train a model (e.g. a neural network) to predict how the world reacts.\bigskip 
+In real systems, like biped robots, it is almost impossible to write out the exact equations that describe the motion of the system (the transition function in an MDP); however, we can make the robot interact with the environment, collect data from its experiences, and train a model (e.g. a neural network) to predict how the world reacts.\bigskip 
 
 A model of a system is an internal representation that allows the agent to predict what will happen after an action, without having to execute the action in the real world. There are two types of models:\begin{itemize}
     \item \textit{Distribution models}: They return the entire conditional probability distribution on the next state and on the reward:\begin{equation}
@@ -27,7 +27,7 @@ The general procedure to learn and use a world model is the following:\begin{enu
     While \emph{model-free} methods directly approximate value functions or policies from experience without explicitly modeling the environment (as seen in Chapter \ref{chap:API}), \textbf{Model-Based Reinforcement Learning} bridges the gap between planning and learning in an initially unknown MDP. Specifically, this chapter covers how an agent uses collected interactions to learn an approximate model of the transition dynamics  and reward function, and subsequently leverages this learned model for planning, simulated experience generation, and policy optimization.
 \end{boxdefinition}
 \section{The Simulation Lemma}
-A learned model is trained on sampled transitions; it is never an exact replica of the real model, there are always some approximation errors. Assume that we find a policy that behaves perfectly on the learned world, we need a way to quantify how it will behave on the real world.\begin{quote}
+A learned model is trained on sampled transitions; it is never an exact replica of the real model, there are always some approximation errors. Assume that we find a policy that behaves perfectly in the learned world: we need a way to quantify how it will behave in the real world.\begin{quote}
     \textit{``If my policy works great in the simulator, how much can I trust it to work just as well in the real world?''}
 \end{quote}
 Let $\pi$ be a policy, we can define the value of the policy in the learned world (also called \textit{simulator}):\begin{equation}
@@ -44,7 +44,7 @@ The $\hat{}$ symbol on $\hat V$ denotes that it is an approximation of a value f
 with $f$ being the exact and unknown transition function of the model. In the stochastic case $f(\cdot\mid s,a)$ and $\hat f_\btheta(\cdot\mid s,a)$ are the distributions that we denoted $p(\cdot\mid s,a)$ and $\hat p_\btheta(\cdot\mid s,a)$ in the previous chapters. The difference between the value function in the simulated world with respect to the real is:\begin{equation}
      \hat V^\pi(s_0)-  V^\pi(s_0)
 \end{equation}
-how we define more specifically this difference? It is very hard to compute it for all the trajectories from $h=0$ up to infinity, we can do this one step at a time:\begin{itemize}
+How do we define this difference more specifically? It is very hard to compute it for all the trajectories from $h=0$ up to infinity, we can do this one step at a time:\begin{itemize}
     \item we execute the action in the real world,
     \item we execute the action in the simulator,
     \item we compute the difference for that transition.
@@ -137,7 +137,7 @@ we use this in Equation \eqref{eq:sim_diff}, with $g=\hat V^\pi$:\begin{align}
 \end{align} 
 
 The sup of $\hat V^\pi$ is at most $\nicefrac{1}{1-\gamma}$ since the rewards are assumed to be in $[0,1]$. Since the same argument applies to $V^\pi-\hat V^\pi$, the bound holds also for the absolute difference. We can bound the policy performance difference by the expected model disagreement measured along the
-trajectories that $\pi$ actually generates in the real world. We have to train the model on the \textbf{data distribution of the current policy} ($d_{s_0}^\pi$): The simulator does not need to be perfect everywhere in the state space, but it must have very low $L_1$ error $$\|
+trajectories that $\pi$ actually generates in the real world. We have to train the model on the \textbf{data distribution of the current policy} ($d_{s_0}^\pi$): the simulator does not need to be perfect everywhere in the state space, but it must have very low $L_1$ error $$\|
 \hat f_\btheta (\cdot\mid s,a)-f (\cdot\mid s,a)
 \|_1$$
 in the state-action pairs that $\pi$ actually visits (weighted by $d_{s_0}^\pi$).
@@ -199,18 +199,18 @@ Dyna-Q is an architecture that merges Q-learning (a model-free algorithm) and pl
 The basic idea is to make the most of every single interaction with the real world, using it for three purposes simultaneously:\begin{itemize}
     \item Learning directly from real experience (Direct RL): The agent performs an action in the world, observes the result and immediately updates its estimate of how good that action is (the $\hat Q$ table).
     \item Building a mind map (Model Learning): The agent stores that transition in an internal model.
-    \item Mentally train between steps (Planning): Immediately after every single real step, the agent stops and does $n$ ``mental simulations''. It randomly fishes out situations that its model has already experienced in the past, simulates what would happen and updates the $Q$ table exactly as if it were experiencing those experiences at that moment.
+    \item Mentally training between steps (Planning): Immediately after every single real step, the agent stops and does $n$ ``mental simulations''. It randomly fishes out situations that its model has already experienced in the past, simulates what would happen and updates the $Q$ table exactly as if it were experiencing those experiences at that moment.
 \end{itemize}
-\noindent The detailed procedure of Dyna-Q for \textit{deterministic environment} is described in Algorithm \ref{alg:dynaq}.
+\noindent The detailed procedure of Dyna-Q for \textit{deterministic environments} is described in Algorithm \ref{alg:dynaq}.
 \begin{algorithm}[H]
 \caption{Dyna-Q}\label{alg:dynaq}
 \begin{algorithmic}[1]
-    \State \textbf{Input:} step-size $\alpha \in (0, 1]$, exploration rate $\varepsilon > 0$, planning steps $n \in \mathbb{N}$
+    \State \textbf{Input:} step-size $\alpha \in (0, 1]$, exploration rate $\epsilon > 0$, planning steps $n \in \mathbb{N}$
     \State \textbf{Initialize:} $Q(s, a)$ and $\text{Model}(s, a)$ for all $s \in S$ and $a \in A$
     \For{each episode}
         \State Observe initial state $s_0$
         \For{step $t = 0, 1, \dots$ until end of episode}
-            \State Select action $a_t \leftarrow \varepsilon\text{-greedy}(s_t, Q)$
+            \State Select action $a_t \leftarrow \epsilon\text{-greedy}(s_t, Q)$
             \State Execute $a_t$, observe reward $r_{t+1}$ and next state $s_{t+1}$
             \State $Q(s_t, a_t) \leftarrow Q(s_t, a_t) + \alpha \left[ r_{t+1} + \gamma \max_{a'} Q(s_{t+1}, a') - Q(s_t, a_t) \right]$
             \State $\text{Model}(s_t, a_t) \leftarrow (r_{t+1}, s_{t+1})$ \quad\greenText{model fitting}
@@ -230,7 +230,7 @@ Dyna-Q is a background planning algorithm: it is not focused on the current stat
 The two paradigms are complementary and the most powerful algorithms blend them. The perfect example is \textit{AlphaZero}: it uses decision-time planning (Monte-Carlo Tree Search) to choose moves during the game, but uses a neural network (trained in the background on simulated games) to guide the search in the tree and evaluate the leaves without having to simulate until the end of the game.\bigskip
 
 
-\noindent One simple example of a decision-time algorithm is the \textbf{Rollout Planning}, which selects the action to execute in the real world as follows:\begin{itemize}
+\noindent One simple example of a decision-time algorithm is \textbf{Rollout Planning}, which selects the action to execute in the real world as follows:\begin{itemize}
     \item Given the current state $s_t$, we have a fixed policy $\pi_{\text{rollout}}$ (a simple and fast policy to execute, usually a heuristic).
     \item For each action $a\in A$, we simulate $K$ trajectories using the trained model $\hat f_\btheta$:\begin{enumerate}
         \item the first step is induced by the trained model:\begin{equation}
@@ -260,7 +260,7 @@ In MCTS, a search tree is built in memory starting from the current state and ac
 \end{enumerate}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{images/MCTS.png} 
+    \input{images/tikz/mcts} 
 \end{figure}
 When the time or iteration budget expires, the agent looks at the direct children of the root and chooses to execute the action corresponding to the most visited node (or with the highest average value $\bar{x}_i$) in the real environment. MCTS thus transforms a simple simulator (even a purely generative sample model) into a very powerful planner that grows the tree asymmetrically, dedicating calculation depth only to the truly relevant game lines.
 
@@ -277,20 +277,17 @@ where:
 \end{itemize}
 \section{Relevant Applications}
 \subsection{AlphaGo}
-The first program to beat a human in the game of \textit{Go} was \textbf{AlphaGo}, which merges background planning (trained neural networks) with decision-time planning (MCTS). The Go board is a $19\times 19$ grid; the number of possible moves is huge, and a pure MCTS approach cannot explore all the branches in a limited time window. AlphaGo uses three pre-trained neural networks specialized in different tasks, and a fourth one that actually learns the policy; in detail:\begin{itemize}
-    \item \textbf{SL Policy Network} $p_\sigma$: A deep convolutional network trained via classification on millions of positions played by human experts, taking a $19 \times 19 \times 48$ tensor as input (encoding stone color, liberties, captures, etc.). It learns to imitate the moves of the masters.
+The first program to beat a professional human player in the game of \textit{Go} was \textbf{AlphaGo}, which merges background planning (trained neural networks) with decision-time planning (MCTS). The Go board is a $19\times 19$ grid; the number of possible moves is huge, and a pure MCTS approach cannot explore all the branches in a limited time window. AlphaGo uses three pre-trained neural networks specialized in different tasks, and a fourth one that actually learns the policy; in detail:\begin{itemize}
+    \item \textbf{SL Policy Network} $p_\sigma$: A deep convolutional network trained via classification on millions of positions played by human experts, taking a $19 \times 19 \times 48$ tensor as input (encoding stone color, liberties, captures, etc.). It learns to imitate the moves of the masters, and it provides the prior probabilities $P(s,a)$ to guide the search in the MCTS tree (in the PUCT formula, a variant of UCB).
     \item \textbf{Rollout Policy} $p_\pi$: A much smaller, linear network, also trained on human data. It is less accurate than the SL network, but is extremely fast (microseconds per move): it is used during the Simulation phase of the MCTS to quickly complete simulated games.
-    \item \textbf{RL Policy Network} $p_\rho$: It is initialized by copying the weights of the SL policy ($p_\sigma$) and then improved by making it play against previous versions of itself (self-play) via Policy Gradient, using as reward only the final outcome of the game $r \in \{+1 \text{ (victory)}, -1 \text{ (defeat)}\}$. It serves two purposes:\begin{itemize}
-        \item To provide the prior probabilities $P(s,a)$ to guide the search in the MCTS tree (in the PUCT formula, a variant of UCB).
-        \item To generate a massive dataset of world-class matches via self-play.
-    \end{itemize}
+    \item \textbf{RL Policy Network} $p_\rho$: It is initialized by copying the weights of the SL policy ($p_\sigma$) and then improved by making it play against previous versions of itself (self-play) via Policy Gradient, using as reward only the final outcome of the game $r \in \{+1 \text{ (victory)}, -1 \text{ (defeat)}\}$. It is used to generate a massive dataset of world-class matches via self-play, on which the value network is trained (as a prior in the tree search the SL policy works better, since it imitates a more diverse set of moves).
     \item \textbf{Value Network} $v_\theta$: A network trained by regression on the positions generated by the self-play of the RL network to directly predict the expected outcome $v_\theta(s) \approx \mathbb{E}[z \mid s]$. It allows the MCTS to evaluate the leaves of the tree by combining the immediate estimate of $v_\theta$ with the rollout result.
 \end{itemize}
 Let's see in detail how the nodes in the MCTS are expanded by using the information provided by the networks. The process is divided into four stages:\begin{enumerate}
     \item \textbf{Selection}: We explore the tree; at each step, we choose the action that maximizes $$Q(s,a)+u(s,a)$$ where $Q(s,a)+u(s,a)$ is the PUCT criterion (a variant of UCB), and the exploration bonus is $$u(s,a)\propto \frac{P(s,a)}{1+N(s,a)}$$
-    where $P(s,a)$ is the prior probability provided by the policy network $p_\rho$,
+    where $P(s,a)$ is the prior probability provided by the SL policy network $p_\sigma$,
     and $N(s,a)$ is the number of times that, starting from state $s$, the tree search chose to explore the action $a$ during the simulations carried out up to that moment.
-    \item \textbf{Expansion}: When we reach a leaf node $s_L$, we expand it by adding its child nodes and initializing their prior probabilities $P(s_L, a)$ via the policy network $p_\rho$.
+    \item \textbf{Expansion}: When we reach a leaf node $s_L$, we expand it by adding its child nodes and initializing their prior probabilities $P(s_L, a)$ via the SL policy network $p_\sigma$.
     \item \textbf{Evaluation}: The new leaf node $s_L$ is evaluated in two ways in parallel:\begin{itemize}
         \item Directly via the Value Network $v_\theta(s_L)$, which immediately estimates who is ahead.
         \item Via a fast rollout to the end of the match using the Rollout Policy $p_\pi$, which yields the simulated outcome $z_L \in \{-1, +1\}$.
@@ -363,7 +360,7 @@ PlaNet is an example of an agent that uses a latent space: instead of considerin
 \end{itemize}
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.6\textwidth]{images/PlaNet.png} 
+    \input{images/tikz/planet} 
 \end{figure}
 PlaNet alternates between latent dynamics learning and online planning in a receding-horizon loop:
 \begin{itemize}

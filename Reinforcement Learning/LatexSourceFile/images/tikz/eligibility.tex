@@ -1,0 +1,25 @@
+% visits to a state (top) and its accumulating eligibility trace (bottom)
+\begin{tikzpicture}[x=0.95cm,y=0.95cm,
+    axis/.style={line width=0.5pt,-{Triangle[length=0.26cm,width=0.2cm]}},
+    visit/.style={line width=1.4pt},
+    trace/.style={line width=1.3pt,line join=round}]
+  \foreach \yb in {0,2.67}{
+    \draw[densely dotted,line width=0.4pt] (0.1,\yb+1) -- (10.1,\yb+1);
+    \draw[axis] (0.1,\yb) -- (10.1,\yb);
+    \draw[axis] (0.1,\yb) -- (0.1,\yb+2);
+  }
+  % visits
+  \foreach \t in {1.43,4.77,5.77,6.77}
+    \draw[visit] (\t,2.67) -- (\t,3.67);
+  % trace: +1 at each visit, exponential decay between visits
+  \draw[trace] (1.43,0) -- (1.43,1)
+    -- plot[domain=1.43:3.83,samples=40] (\x,{exp(-(\x-1.43))});
+  \pgfmathsetmacro{\ea}{1+exp(-1)}
+  \pgfmathsetmacro{\eb}{1+\ea*exp(-1)}
+  \draw[trace] (4.77,0) -- (4.77,1)
+    -- plot[domain=4.77:5.77,samples=20] (\x,{exp(-(\x-4.77))})
+    -- (5.77,\ea)
+    -- plot[domain=5.77:6.77,samples=20] (\x,{\ea*exp(-(\x-5.77))})
+    -- (6.77,\eb)
+    -- plot[domain=6.77:9.95,samples=50] (\x,{\eb*exp(-(\x-6.77))});
+\end{tikzpicture}

@@ -72,7 +72,7 @@ We assume (for now) that the dynamics is deterministic, as defined in Equation \
     \mathbf u^\top C_u\mathbf u+V_{h+1}^*(\blueText{F_x\mathbf x+F_u\mathbf u}).
 \end{align}
 \begin{boxproposition}{}{}
-    The value function $V_h^*(\mathbf x)$ is a quadratic form, i.e. it exists a symmetric matrix $P_h$ such that:\begin{equation}
+    The value function $V_h^*(\mathbf x)$ is a quadratic form, i.e. there exists a symmetric matrix $P_h$ such that:\begin{equation}
         V_h^*(\mathbf x)=\mathbf x^\top P_h\mathbf x.
     \end{equation}
 \end{boxproposition}
@@ -170,8 +170,8 @@ with $\mathbf c\in\R^d$ being a constant vector. We can still apply Algorithm \r
     \end{pmatrix}\mathbf u_t \\[1.5ex]  &= F_x'\mathbf z_t+F_u'\mathbf u_t.
 \end{align}
 The cost is still quadratic in the new coordinates, since $\mathbf x^\top C_x\mathbf x=\mathbf z^\top\begin{pmatrix}
-        C_x&\mathcal O\\ 
-        \mathcal O & 0
+        C_x&\mathbf 0\\
+        \mathbf 0^\top & 0
     \end{pmatrix}\mathbf z$ (the new cost matrix is only positive semidefinite, which is allowed). The last coordinate is constantly equal to $1$, hence it is not affected by the control.
 
 \noindent Now we take into account \textit{stochastic systems}; in particular, we consider noisy dynamics that are perturbed by a zero-mean Gaussian noise:\begin{align}
@@ -308,7 +308,7 @@ by iteratively approximating it with an LQ problem (linear dynamics, quadratic c
 Let us detail steps 4 and 5 at iteration $i$. Define the deviation variables\begin{equation}
     \mathbf z_t=\begin{pmatrix}\mathbf x_t-\mathbf x_t^{(i)}\\ 1\end{pmatrix}\in\R^{d+1},\qquad \mathbf v_t=\mathbf u_t-\mathbf u_t^{(i)}\in\R^k
 \end{equation}
-(the constant $1$ is appended as in the affine case). The first order Taylor expansion of the dynamics gives\begin{equation}
+(the constant $1$ is appended as in the affine case). The first-order Taylor expansion of the dynamics gives\begin{equation}
     \mathbf x_{t+1}-\mathbf x_{t+1}^{(i)}\approx f(\mathbf x_t^{(i)},\mathbf u_t^{(i)})-\mathbf x_{t+1}^{(i)}+\nabla_xf(\mathbf x_t^{(i)},\mathbf u_t^{(i)})(\mathbf x_t-\mathbf x_t^{(i)})+\nabla_uf(\mathbf x_t^{(i)},\mathbf u_t^{(i)})(\mathbf u_t-\mathbf u_t^{(i)})
 \end{equation}
 which is an LTV system $\mathbf z_{t+1}=F_{x,t}\mathbf z_t+F_{u,t}\mathbf v_t$ with\begin{equation}

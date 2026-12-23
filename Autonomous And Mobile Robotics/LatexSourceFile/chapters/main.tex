@@ -94,13 +94,13 @@ As we should know from previous robotics courses, the configuration space of a 2
 In the robotics context, we want to define the distance between two postures of a robot, this distance is defined in the workspace $W$, and to define that we don't need to specify directly the distance between their respective configurations in $\mathcal C$ (it would be harder to find the geodesic on $\mathcal C$).\bigskip 
 
 \noindent Given a robot and its current configuration $\q$, we can define two functions:\begin{itemize}
-    \item $B(\q)$ is a function that assigns to $\q$ the volume (exact region) of the workspace that the robot occupies when it is in the configuration $\q$, so it assigns to each configuration  $\q\in\mathcal C$ a set of points in $\R^3$.
+    \item $B(\q)$ is a function that assigns to $\q$ the volume (exact region) of the workspace that the robot occupies when it is in the configuration $\q$, so it assigns to each configuration  $\q\in\mathcal C$ a set of points in $W$.
     \item $\mathbf p(\q)$ is a function that assigns to $\q$ the exact position of a certain point of the robot when it's in the configuration $\q$.
 \end{itemize}
-For example, we might let $\mathbf p$ be the center of mass of the manipulator, and observe how it changes by varying $\q\in \mathcal C$. One simple way to define a distance metric is to consider the maximum Euclidean distance between two points of the manipulator in two different configurations:\begin{equation}\label{displacement_metric}
+For example, we might let $\mathbf p$ be the center of mass of the manipulator, and observe how it changes by varying $\q\in \mathcal C$. One simple way to define a distance metric is to consider the maximum Euclidean distance between the positions of the same point of the manipulator in two different configurations:\begin{equation}\label{displacement_metric}
     d(\q_a,\q_b)=\max_{\mathbf p\in \text{robot}}\|\mathbf p(\q_a)-\mathbf p(\q_b)\|
 \end{equation}
-This distance is called \textbf{displacement metric}. Notice how in the definition we are writing $\mathbf p \in \text{robot}$, where robot denotes the set of all the (material) points of the structure of the manipulator, whose positions clearly depend on the configuration. This kind of metric works under the assumption that, if the region occupied by the robot is similar in two different postures, then the distance between their respective configurations is small:\begin{equation}
+This distance is called \textbf{displacement metric}. Notice how in the definition we are writing $\mathbf p \in \text{robot}$, where robot denotes the set of all the (material) points of the structure of the manipulator, whose positions clearly depend on the configuration. This kind of metric satisfies the property that, if the distance between two configurations is small, then the regions occupied by the robot in the two respective postures are similar:\begin{equation}
     d(\q_a,\q_b)\simeq 0\implies B(\q_a)\simeq B(\q_b).
 \end{equation}
 \begin{figure}[H]
@@ -135,7 +135,7 @@ The wheels are in contact with the ground, and this introduces some constraints.
 The convex hull of two points is a line segment, hence a robot with only two wheels can't be easily balanced in a static fashion.\bigskip
 
 \noindent There are three main types of wheels:\begin{itemize}
-    \item \textbf{Fixed Wheels}: They have a fixed orientation: Can roll but can't steer about their vertical axis (see Figure \ref{fixed_wheel}). They are usually actuated, if passive, they are used for balance and offer a contact point.
+    \item \textbf{Fixed Wheels}: They have a fixed orientation: they can roll but can't steer about their vertical axis (see Figure \ref{fixed_wheel}). They are usually actuated, if passive, they are used for balance and offer a contact point.
     \item \textbf{Steerable Wheels}: They can steer and are used for orientation, hence they are typically active (e.g. the front wheels of a car).
     \item \textbf{Caster Wheels}: They have a variable orientation but they are typically not actuated. Their axes of orientation are not aligned (the steering axis does not pass through the contact point), this property makes the wheels align automatically with the direction of motion, hence they are ``invisible'' kinematically, but offer a contact point.
 \end{itemize}
@@ -200,7 +200,7 @@ the configuration space is limited to the unit circle in $\R^2$ (1-manifold), we
 \end{equation}
 Actually this is not a good way to choose a coordinate, since the $\pm$ term prevents us from assigning a single value of $q_2$ to each value of $q_1$, requiring a local resolution. For this example of the circle it is better to use the arc length $s\in S^1$ as the single coordinate.
 \begin{boxobservation}{Sub-Manifold}{}
-    If the configuration space $\mathcal C$ is an $n$-manifold, the $k$ independent constraints define a $(n-k)$-manifold embedded in $\mathcal C$, that we also call sub-manifold.
+    If the configuration space $\mathcal C$ is an $n$-manifold, the $k$ independent constraints define an $(n-k)$-manifold embedded in $\mathcal C$, that we also call sub-manifold.
 \end{boxobservation}
 \subsection{Kinematic Constraints}
 A kinematic constraint is local, it prevents the configuration from moving towards some directions. A general constraint of this kind is in the form:\begin{equation}
@@ -284,7 +284,7 @@ or in vector form:\begin{equation}
 $\mathbf{n}^\top=\begin{pmatrix}
         \sin\theta& -\cos\theta 
 \end{pmatrix}$
-is the vector \textit{normal} to the direction. Any velocity that has a component on the line spanned by $\mathbf{n}$ is not allowed.
+is the vector \textit{normal} to the direction of motion. Any velocity that has a component on the line spanned by $\mathbf{n}$ is not allowed.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.5\textwidth ]{images/rolling_disk2.eps}
@@ -353,7 +353,7 @@ it does not have a free evolution. The kinematic model is not unique, since we c
 Now we want to observe the differences between a kinematically constrained robot and an unconstrained robot. Consider an open-chain manipulator with revolute joints, with $\q$ being the joint variables (DH coordinates). This choice of coordinates makes the manipulator free from any constraint, the configuration can ``fly'' in the configuration space, any joint velocity $\dq$ is always admissible, hence its kinematic model is\begin{equation}
     \dq=\mathbf u.
 \end{equation}
-This is a simple integrator, we can impose any joint velocity. For a robot with non-holonomic constraint this does not hold. The kinematic model is not a simple integrator since it has a \textit{filtering} component given by the matrix $G(\q)$, the vector $\mathbf u$ does not directly represent the generalized velocity $\dq$, and it is called \textbf{pseudo-velocity}.
+This is a simple integrator, we can impose any joint velocity. For a robot with non-holonomic constraints this does not hold. The kinematic model is not a simple integrator since it has a \textit{filtering} component given by the matrix $G(\q)$, the vector $\mathbf u$ does not directly represent the generalized velocity $\dq$, and it is called \textbf{pseudo-velocity}.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.8\textwidth ]{images/constrained_vs_unconstrained.eps}
@@ -420,7 +420,7 @@ We can rewrite the kinematic model by splitting the Cartesian part from the angu
 \end{equation} 
 Is this model controllable? Yes, we already proved for the rolling disk that a universal maneuver exists.\bigskip
 
-What are the real world robots that are kinematically and mechanically equivalent to the unicycle? First of all the differential drive, since it can rotate about its vertical axis, and move in the Cartesian plane only towards its sagittal axis (it can't slide laterally). It has two actuated wheels, of radius $r$ and rolling velocities $\omega_R,\omega_L$. Its Cartesian velocity $v$ is given by the average of the rolling velocities of the two wheels, multiplied by the radius:\begin{equation}
+What are the real world robots that are kinematically and mechanically equivalent to the unicycle? First of all the differential drive, since it can rotate about its vertical axis, and move in the Cartesian plane only along its sagittal axis (it can't slide laterally). It has two actuated wheels, of radius $r$ and rolling velocities $\omega_R,\omega_L$. Its Cartesian velocity $v$ is given by the average of the rolling velocities of the two wheels, multiplied by the radius:\begin{equation}
     v=r\frac{\omega_R+\omega_L}{2}
 \end{equation}
 while its angular velocity is given by the difference:\begin{equation}
@@ -464,7 +464,7 @@ in vector form:\begin{align}
         \dot x_f\\ \dot y_f
     \end{pmatrix}=0
 \end{align}
-$\mathbf a_1$ and $\mathbf a_2$ identify the (forbidden) sliding direction of the two wheels. The two lines meet at the point known as \textbf{instantaneous center of rotation (ICR)}, as shown in Figure \ref{ICR}.
+$\mathbf a_1$ and $\mathbf a_2$ identify the (forbidden) sliding directions of the two wheels. The two lines passing through the contact points along these directions (the zero-motion lines) meet at the point known as \textbf{instantaneous center of rotation (ICR)}, as shown in Figure \ref{ICR}.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.5\textwidth ]{images/ICR.eps}
@@ -612,7 +612,7 @@ hence:\begin{equation}
         \cos x_3
      \end{pmatrix}
 \end{equation}
-notice how in this case $[\mathbf g_1,\mathbf g_2]$ is linearly independent from $\mathbf g_1,\mathbf g_2$.
+notice how in this case $[\mathbf g_1,\mathbf g_2]$ is linearly independent from $\mathbf g_1,\mathbf g_2$ (for $x_1\neq 0$).
 \subsection{Lie Bracket Motion}
 Now we want to give an \textit{interpretation} of the Lie bracket. Consider the following 2-inputs system:\begin{equation}
     \dot{\mathbf x}=\mathbf g_1(\mathbf x)u_1+\mathbf g_2(\mathbf x)u_2
@@ -643,7 +643,7 @@ This result affirms that the displacement will be in the direction of the Lie br
         \Delta : \mathbf x \mapsto \Delta(\mathbf x)\subset T_\mathbf x\mathcal C.
     \end{equation}
 \end{boxdefinition}
-The tangent space in each point of a $n$-manifold has dimension $n$, hence the dimension of the subspace $\Delta (\mathbf x)$ can be at most $n$ (depending on the point on where we are evaluating $\Delta$). For a system in the form \eqref{driftless_system}, the \textit{input distribution} is defined as follows:\begin{equation}
+The tangent space at each point of an $n$-manifold has dimension $n$, hence the dimension of the subspace $\Delta (\mathbf x)$ can be at most $n$ (depending on the point where we are evaluating $\Delta$). For a system in the form \eqref{driftless_system}, the \textit{input distribution} is defined as follows:\begin{equation}
     \Delta(\mathbf x)=\text{span}\{\mathbf g_1(\mathbf x),\mathbf g_2(\mathbf x),\dots,\mathbf g_m(\mathbf x)\}.
 \end{equation}
 The controllability problem for nonlinear systems is strictly correlated to a particular distribution, called the \textbf{accessibility distribution} $\Delta_{\mathcal A}$, defined as follows:\begin{equation}
@@ -654,7 +654,7 @@ Let's break it down:\begin{itemize}
     \item Each pair $\mathbf g_i,\mathbf g_j$ (with $i\ne j$) appears only one time, we don't have to add also $[\mathbf g_j,\mathbf g_i]$ since it is equal to $-[\mathbf g_i,\mathbf g_j]$ (they are linearly dependent, the span needs only one of them).
     \item $[\mathbf g_i,[\mathbf g_j,\mathbf g_k]]$ for $1\le i,j,k\le m$ are the second order Lie brackets.
     \item This nested definition can continue, for example the third order Lie brackets are in the form  $[\mathbf g_i,[\mathbf g_j,[\mathbf g_k,\mathbf g_h]]]$.
-    \item The definition of $\Delta_{\mathcal A}$ consider all the possible combination of Lie brackets, for each possible order, up to infinity.
+    \item The definition of $\Delta_{\mathcal A}$ considers all the possible combinations of Lie brackets, for each possible order, up to infinity.
 \end{itemize}
 Of course $\Delta_{\mathcal A}(\mathbf x)$ can have different dimension depending on $\mathbf x$, for a nonlinear system, to assert controllability, it is \textit{mandatory} that $\Delta_{\mathcal A}(\mathbf x)$ has dimension $n$ at every single $\mathbf x\in\mathcal C$.
 \begin{boxdefinition}{Dimension of a Distribution}{}
@@ -925,7 +925,7 @@ y'=\tilde v\sin\theta
 the same can be done for the angular velocity (we skip the proof):\begin{equation}\label{tildeOmega}
     \tilde{\omega} = \frac{y'' x' - x'' y'}{(x')^2 + (y')^2}.
 \end{equation}
-Equations \eqref{tildev},\eqref{tildeOmega} are the reconstruction map for the input $\tilde{\mathbf u}=\Phi_u(x',y',x'',y'')$. These reconstructions have a problem that arises if $x'=y'=0$: atan2 is not defined and $\tilde\omega$ would have a zero in the denominator. This singularity has an intuitive meaning: if the robot stops and its Cartesian velocity is zero, we cannot know whether it is steering in place or not, hence we cannot infer the evolution of $\theta(s)$ when it is not moving.
+Equations \eqref{tildev},\eqref{tildeOmega} are the reconstruction maps for the input $\tilde{\mathbf u}=\Phi_u(x',y',x'',y'')$. These reconstructions have a problem that arises if $x'=y'=0$: atan2 is not defined and $\tilde\omega$ would have a zero in the denominator. This singularity has an intuitive meaning: if the robot stops and its Cartesian velocity is zero, we cannot know whether it is steering in place or not, hence we cannot infer the evolution of $\theta(s)$ when it is not moving.
 \begin{boxproposition}{}{flat_chained}
     A driftless system with two inputs is differentially flat if and only if it can be transformed into chained-form.
 \end{boxproposition}
@@ -1018,7 +1018,7 @@ It will be $\tilde v(0)=\tilde v(1)=k$, hence $k$ can be chosen to shape the tra
 \subsection{Boundary Conditions for the General Case}
 In the unicycle example the boundary conditions on the flat outputs were obtained by inspection. Let's now formalize how they must be chosen for a generic differentially flat system
 \begin{equation}
-    \dot{\q}=\mathbf{G}(\q)\mathbf{u},\qquad \q\in\mathbb{R}^n,\ \mathbf{u}\in\mathbb{R}^m,
+    \dq=G(\q)\mathbf{u},\qquad \q\in\mathbb{R}^n,\ \mathbf{u}\in\mathbb{R}^m,
 \end{equation}
 with flat output $\y\in\mathbb{R}^m$. By definition of flatness, the state and the input can be reconstructed from $\y$ and a finite number of its derivatives:\begin{align}
     \q&=\Phi_x\big(\y,\y',\dots,\y^{(r)}\big)\label{gen_phi}\\
@@ -1036,8 +1036,8 @@ so that \eqref{gen_phi} becomes $\q=\Phi_x(\bar{\y})$.\bigskip
 Given $\q_i,\q_f$, the profile $\y(s)$ must produce a path that starts in $\q_i$ and ends in $\q_f$. Because of \eqref{gen_phi}, this is not a condition on $\y(0),\y(1)$ alone, but on the whole vectors $\bar{\y}(0),\bar{\y}(1)$:\begin{equation}
     \Phi_x\big(\bar{\y}(0)\big)=\q_i,\qquad \Phi_x\big(\bar{\y}(1)\big)=\q_f.\label{gen_bc}
 \end{equation}
-Each of the two conditions in \eqref{gen_bc} is a set of $n$ scalar equations in the $m(r+1)$ unknowns $\bar{\y}_i=\bar{\y}(0)$, $\bar{\y}_f=\bar{\y}(1)$ respectively. Since $\Phi_x$ is determined by the system alone, the two boundaries are decoupled, and can be treated separately. Let $\mathbf{h}(\q)$ be the map that extracts the flat output from the state, as in the first step of the algorithm. Then the first $m$ equations of \eqref{gen_bc} are simply\begin{equation}
-    \y(0)=\y_i=\mathbf{h}(\q_i),\qquad \y(1)=\y_f=\mathbf{h}(\q_f)
+Each of the two conditions in \eqref{gen_bc} is a set of $n$ scalar equations in the $m(r+1)$ unknowns $\bar{\y}_i=\bar{\y}(0)$, $\bar{\y}_f=\bar{\y}(1)$ respectively. Since $\Phi_x$ is determined by the system alone, the two boundaries are decoupled, and can be treated separately. Let $\Psi(\q)$ be the map of Definition \ref{def:flatness} that extracts the flat output from the state, as in the first step of the algorithm. Then the first $m$ equations of \eqref{gen_bc} are simply\begin{equation}
+    \y(0)=\y_i=\Psi(\q_i),\qquad \y(1)=\y_f=\Psi(\q_f)
 \end{equation}
 while the remaining $n-m$ equations are the constraints that the kinematics (or dynamics) of the system impose on the derivatives $\y^{(k)}(0),\y^{(k)}(1)$ for $k=1,\dots,r$. These are the equations that, in the unicycle case ($n=3$, $m=2$, $r=1$), reduce to the alignment of $(x',y')$ with $\theta$ at the two ends.\bigskip
 
@@ -1125,7 +1125,7 @@ Here $\det D=-\text{sign}(\Delta)\frac{\Delta^4}{12}$, hence $D$ is invertible a
 We have separated the timing law $s(t)$ from the geometric path $\q(s)$, now we have to assign a timing law that interpolates $s_i$ to $s_f$:\begin{equation}
     s(t_i)=s_i,\quad s(t_f)=s_f.
 \end{equation}
-We will select a timing law that is monotonic increasing, since it does not have any meaning for the trajectory to go backwards (in that case, this has to be defined geometrically), hence:\begin{equation}
+We will select a timing law that is monotonically increasing, since it does not have any meaning for the trajectory to go backwards (in that case, this has to be defined geometrically), hence:\begin{equation}
     \dot s >0.
 \end{equation}
 The simplest timing law is given by linear interpolation:\begin{equation}
@@ -1272,7 +1272,7 @@ This system is controllable if and only if the matrix\begin{equation}
         B & AB & A^2B & \dots & A^{n-1}B
     \end{pmatrix}
 \end{equation}
-have full rank, this can be seen by building just $\begin{pmatrix}
+has full rank, this can be seen by building just $\begin{pmatrix}
         B & AB 
     \end{pmatrix}$:\begin{equation}
         \text{rank}\begin{pmatrix}
@@ -1433,7 +1433,7 @@ The three controllers have been compared in simulation while tracking a circle, 
     \item \textbf{Dynamic input-output linearization}: zero steady-state error, reasonable velocities and faster transients (e.g. at the corners of the square).
 \end{itemize}
 \section{Regulation}
-Let's address the problem of posture regulation: we want to bring a mobile robot from a starting configuration $\q_i$ to a configuration $\q_d$ with a feedback control law. One may ask, why can't we just use trajectory tracking with a trajectory that ends in the desired configuration $\q_d$? None of the methods described in the previous section works for regulation: the controllers based on approximate linearization and input-output linearization via dynamic feedback require a persistent trajectory. For example, the decoupling matrix $T(v,\theta)$ is not invertible if the desired velocity $v$ is zero. Furthermore, the input-output linearization via static feedback would lead the point $(x_B\quad y_B)^\top$ to the desired destination, and not the wheel contact point.\bigskip
+Let's address the problem of posture regulation: we want to bring a mobile robot from a starting configuration $\q_i$ to a configuration $\q_d$ with a feedback control law. One may ask, why can't we just use trajectory tracking with a trajectory that ends in the desired configuration $\q_d$? None of the methods described in the previous section works for regulation: the controllers based on approximate linearization and input-output linearization via dynamic feedback require a persistent trajectory. For example, the decoupling matrix $T(v,\theta)$ is not invertible if the velocity $v$ is zero. Furthermore, the input-output linearization via static feedback would lead the point $(x_B\quad y_B)^\top$ to the desired destination, and not the wheel contact point.\bigskip
 
 There is a \textit{general result} that shows that nonholonomic systems, like wheeled mobile robots, do not admit universal controllers, i.e., controllers that can stabilize arbitrary
 trajectories, whether persistent or not.
@@ -1474,7 +1474,7 @@ If $V$ is positive definite and $\dot V$ negative semi-definite, one can still p
 We build our discussion focusing on the unicycle model. Before defining a regulation control law for the whole configuration $\q$, we define a \textbf{partial controller} that stabilizes a desired Cartesian position, regardless of the orientation $\theta$.\bigskip
 
 
-Without loss of generality, we can assume that the desired Cartesian position is $(x \quad y)^\top=(0 \quad 0)^\top$, this can be done through an appropriate coordinate transformation. Hence we define the Cartesian error as\begin{equation}
+Without loss of generality, we can assume that the desired Cartesian position is $(x_d \quad y_d)^\top=(0 \quad 0)^\top$, this can be done through an appropriate coordinate transformation. Hence we define the Cartesian error as\begin{equation}
     \mathbf e_p=\begin{pmatrix}
         x_d\\ y_d
     \end{pmatrix}-\begin{pmatrix}
@@ -1512,7 +1512,7 @@ We also define the \textbf{pointing error} $\gamma$ (the angle between the sagit
 In order to prove that this control law stabilizes the system on the desired position, we define the following Lyapunov function:\begin{equation}
     V=\frac{1}{2}(x^2+y^2)\ge 0
 \end{equation}
-It's important to outline that $V(\q)$ is \textbf{not positive definite}, but positive semi-definite, since it is zero when $x=y=0$, but depends also on $\theta$ (the full configuration), hence there are infinitely many non-zero vectors that make $V$ zero:\begin{equation}
+It's important to point out that $V(\q)$ is \textbf{not positive definite}, but positive semi-definite, since it is defined on the full configuration $(x,y,\theta)$ but does not depend on $\theta$, hence there are infinitely many non-zero vectors that make $V$ zero:\begin{equation}
     x=y=0\implies V(x,y,\theta)=0 \quad \forall \theta.
 \end{equation}
 Now we compute the derivative:\begin{equation}
@@ -1613,8 +1613,8 @@ The kinematic model of the unicycle in polar coordinates is:\begin{align}
 \dot{\gamma} &= \frac{\sin\gamma}{\rho} v - \omega \\
 \dot{\delta} &= \frac{\sin\gamma}{\rho} v.\label{dot_delta}
 \end{align}
-How to define a control law to stabilize $(\rho\quad\gamma\quad\delta)^\top$ to zero? In the previous subsection, we defined a control law and then proved its correctness through Lyapunov analysis, now we first define a Lyapunov candidate, and then design a law for $v$ and $\omega$ in order to make $\dot V$ negative definite. Consider:\begin{equation}
-    V=\frac{1}{2}(\rho^2+\gamma^2+\delta^2)=\frac{1}{2}\left\|\q\right\|^2\ge 0
+How to define a control law to stabilize $(\rho\quad\gamma\quad\delta)^\top$ to zero? In the previous subsection, we defined a control law and then proved its correctness through Lyapunov analysis, now we first define a Lyapunov candidate, and then design a law for $v$ and $\omega$ in order to make $\dot V$ (at least) negative semi-definite. Consider:\begin{equation}
+    V=\frac{1}{2}(\rho^2+\gamma^2+\delta^2)\ge 0
 \end{equation}
 differently from the previous case, this $V$ is \textit{positive definite}, zero only at $\rho=\gamma=\delta=0$. Its derivative is\begin{align}
     \dot V &= \rho\dot\rho+\gamma\dot\gamma+\delta\dot\delta \\
@@ -1927,7 +1927,7 @@ Although in the robotics context we denote the configuration by $\q$,
 in this section we will present the filter for a generic dynamical system, denoting the state by $\mathbf x$.
 \subsection{Probability Recap}
 We recall three basic definitions of probability theory. Let $\mathbf X$ be a random variable over $\R^n$, with density function $f_X(\mathbf x)$, its \textbf{expected value} is:\begin{equation}
-    \VA(\mathbf X)=X=\int_{\R^n}\mathbf xf_X(\mathbf x)d\mathbf x.
+    \VA(\mathbf X)=\bar{\mathbf X}=\int_{\R^n}\mathbf xf_X(\mathbf x)d\mathbf x.
 \end{equation}
 The \textbf{covariance matrix} is defined as follows:\begin{equation}
 P_X=\VA\left((\mathbf X-\bar{\mathbf X})(\mathbf X-\bar{\mathbf X})^\top\right). 
@@ -1976,7 +1976,7 @@ The Kalman Filter was initially developed for linear systems; we will describe i
     \mathbf y_k&=C_k\mathbf x_k
 \end{align}
 $\mathbf x_k$ is the state and $\mathbf y_k$ the observations given by the sensors. We denote $\widehat{\mathbf x}_k$ our state estimate at time step $k$. To estimate $\mathbf x_{k+1}$, we will use the equation of motion \eqref{motion_KF} to get a first estimate, and then use the observation $\mathbf y_{k+1}$ to correct such an estimate.\begin{itemize}
-    \item \textbf{Prediction}: We generate an intermediate estimate $\widehat{\mathbf x}_{k+1|k}$ by propagating $\widehat{\mathbf x}$ using the equation of motion.
+    \item \textbf{Prediction}: We generate an intermediate estimate $\widehat{\mathbf x}_{k+1|k}$ by propagating $\widehat{\mathbf x}_k$ using the equation of motion.
     \item \textbf{Correction}: We correct the prediction on the basis of the
     difference between the measured and the predicted output.
 \end{itemize}
@@ -2304,7 +2304,7 @@ Now we drop the assumption that the landmarks can be distinguished from each oth
 At the $(k+1)$-th step, we consider the $i$-th measurement $\mathbf y_{i\, k+1}$ and we compute the \textbf{candidate innovation} for the landmark $j$ as follows:\begin{equation}
     \bnu_{ij}=\mathbf y_{i\, k+1}-\mathbf h_i(\widehat\q_{k+1|k},j).
 \end{equation}
-The smaller $\bnu_{ij}$ is, the more likely it is that the $i$-th measurement corresponds to the $j$-th landmark. We cannot simply minimize $\|\bnu_{ij}\|$, since we also have to consider the \textit{uncertainty} of the measurement.
+The smaller $\|\bnu_{ij}\|$ is, the more likely it is that the $i$-th measurement corresponds to the $j$-th landmark. We cannot simply minimize $\|\bnu_{ij}\|$, since we also have to consider the \textit{uncertainty} of the measurement.
 We define the matrix $H_{k+1}(i,j)$ as the Jacobian matrix of the measurement function at time $k+1$, evaluated under the specific hypothesis that the $i$-th measurement made by the sensor corresponds to the $j$-th landmark.
 The already mentioned uncertainty of the measurement is encoded in a matrix $S_{ij}$ defined as follows:\begin{equation}
     S_{ij}=H_{k+1}(i,j)P_{k+1|k}H_{k+1}(i,j)^\top+W_{k+1}(i),
@@ -2599,12 +2599,12 @@ Hence, to connect a generic configuration to the GVD, we move in the direction o
     \label{connec_pres}
 \end{minipage}
 \subsection{Exact Decomposition Methods}
-The idea behind this algorithm is to decompose $\mathcal C_{\text{free}}$ in simpler regions called \textit{cells}; usually these regions have a shape such that it is easy to compute the path between two configurations in the same region. They are also chosen in order to make easy the identification of a path between two adjacent cells, hence each cell will represent a node of a graph, and a path on $\mathcal C_{\text{free}}$ can be found by considering the connectivity on such graph.
+The idea behind this algorithm is to decompose $\mathcal C_{\text{free}}$ into simpler regions called \textit{cells}; usually these regions have a shape such that it is easy to compute the path between two configurations in the same region. They are also chosen in order to make easy the identification of a path between two adjacent cells, hence each cell will represent a node of a graph, and a path on $\mathcal C_{\text{free}}$ can be found by considering the connectivity on such graph.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.7\textwidth]{images/decomposition_1.eps}
 \end{figure}
-We still live in the assumption that $\mathcal C_{\text{free}}$ is a bounded polygonal subset of $\mathcal C\subseteq\R^2$; a simple choice for the cells is to use \textit{variable shape convex polygons}, in this way:
+We still work under the assumption that $\mathcal C_{\text{free}}$ is a bounded polygonal subset of $\mathcal C\subseteq\R^2$; a simple choice for the cells is to use \textit{variable shape convex polygons}, in this way:
 \begin{itemize}
     \item Two configurations in the same cell can be safely connected
     by a line segment.
@@ -2840,7 +2840,7 @@ The interpretation is straightforward, inside the range $\gamma_i(\q)\le \gamma_
     \begin{minipage}[t]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{images/hyperbolic.eps}
-        \caption{Potential field in function of the clearance.}
+        \caption{Potential field as a function of the clearance.}
         \label{hyperbolic}
     \end{minipage}
     \hfill
@@ -2874,7 +2874,7 @@ and the total artificial field is given by the sum of the repulsive and the attr
 the relative force field is\begin{equation}
     \mathbf f_t(\q)=\mathbf f_a(\q)+\sum_{i=1}^p\mathbf f_{ri}(\q).
 \end{equation}
-With this definition, $\q_g$ is the global minimum of $U_t(\q)$, but for polygonal obstacles there can be also local minima, observe Figure \ref{minima}: there are points where the attractive force of $\q_g$ and the repulsive force of the obstacles are identical in magnitude and direction but opposite in verse, in such case the resulting force will be zero, even though the point is not $\q_g$.
+With this definition, $\q_g$ is the global minimum of $U_t(\q)$, but for polygonal obstacles there can be also local minima, observe Figure \ref{minima}: there are points where the attractive force of $\q_g$ and the repulsive force of the obstacles are identical in magnitude and direction but opposite in sense, in such case the resulting force will be zero, even though the point is not $\q_g$.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.6\textwidth]{images/minima.eps}
@@ -2886,7 +2886,7 @@ With this definition, $\q_g$ is the global minimum of $U_t(\q)$, but for polygon
     \centering
     \includegraphics[width=0.7\textwidth]{images/sum_rep_att.eps}
 \end{figure}
-\noindent It can be proved that, if all the obstacles are spherical/balls, then the total potential has no local minima other than the global minimum $\q_g$ (saddle points may still be present).
+\noindent It can be proved that, if all the obstacles are spherical/balls (and their ranges of influence do not overlap), then the total potential has no local minima other than the global minimum $\q_g$ (saddle points may still be present).
 \subsection{Planning Techniques}
 After having defined the force field $\mathbf f_t(\q)$ there are three ways to use it in control:\begin{itemize}
     \item \textbf{Technique 1}: Given the dynamic model of a robot:\begin{equation}
@@ -2918,27 +2918,27 @@ Consider technique 3, in online planning, we just impose $\mathbf f_t(\q)$ as th
 \end{equation}
 with $T_s$ as integration step, this is just the numerical implementation of the gradient descent algorithm to find the minimum of $U_t(\q)$.  The technique 3 will stop the motion at local minima of $U_t(\q)$ (where $\mathbf f_t=\mathbf 0$). \bigskip
 
-\noindent\textbf{Online implementation}: Artificial potential fields are particularly suited for online planning, a common scenario is the following: there is a disk-shaped robot that is equipped with a range finder, it can detect all the obstacles that are at a bounded distance from him. Localization (for example, with the EKF) is needed in order to compute the attractive potential field of the goal, the exteroceptive sensor instead sees the obstacles and compute the repulsive field, usually in online implementations, only the closest point to the robot is considered.
+\noindent\textbf{Online implementation}: Artificial potential fields are particularly suited for online planning, a common scenario is the following: there is a disk-shaped robot that is equipped with a range finder, it can detect all the obstacles that are at a bounded distance from it. Localization (for example, with the EKF) is needed in order to compute the attractive potential field of the goal, the exteroceptive sensor instead sees the obstacles and computes the repulsive field, usually in online implementations, only the closest point to the robot is considered.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.3\textwidth]{images/APF_implem.eps}
 \end{figure}
 \section{Local Minima in APF}
-In this section we discuss about methods to avoid getting stuck in local minima during the planning phase with artificial potential fields (APF). The classical APF method is \textbf{not complete}, it may not return a solution (a path from $\q_s$ to $\q_g$) even if it exists. We will see three ways to overcome this problem.
+In this section we discuss methods to avoid getting stuck in local minima during the planning phase with artificial potential fields (APF). The classical APF method is \textbf{not complete}, it may not return a solution (a path from $\q_s$ to $\q_g$) even if it exists. We will see three ways to overcome this problem.
 \subsection{Best-First Algorithm}
-In this method $\mathcal C_{\text{free}}$ is \textit{discretized} in a finite number of regular square cells, and we define the potential of each cell (centered in $\q_i$), as the potential $U_t(\q_i)$ at the center of that cell. Let $\epsilon$ being the length of the side of each cell\begin{equation}
+In this method $\mathcal C_{\text{free}}$ is \textit{discretized} in a finite number of regular square cells, and we define the potential of each cell (centered in $\q_i$), as the potential $U_t(\q_i)$ at the center of that cell. Let $\epsilon$ be the length of the side of each cell\begin{equation}
     U'(\q)=U_t(\q_i) \text{ where } \|\q-\q_i\|_{\infty}\le \frac{\epsilon}{2}
 \end{equation}
 $U'$ is the potential of the discretized space, then the algorithm is the following:\begin{itemize}
-    \item From the current cell, we expand the tree considering as leafs all the cells at distance 1 (Manhattan).
-    \item Consider all the leafs, and select the one with minimum $U'$.
-    \item If is the goal cell terminate, else set as the current and expand again.
+    \item From the current cell, we expand the tree considering as leaves all the cells at distance 1 (Manhattan).
+    \item Consider all the leaves, and select the one with minimum $U'$.
+    \item If it is the goal cell terminate, else set it as the current cell and expand again.
 \end{itemize}
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.3\textwidth]{images/best_first.png}
 \end{figure}
-This algorithm is the discrete version of the gradient descent, this algorithm is resolution complete, it always finds a path if it exists on the discretize space. Its complexity is exponential in the dimension of the configuration space, hence is not suitable for high-dimensional tasks.
+This algorithm is the discrete version of the gradient descent, this algorithm is resolution complete, it always finds a path if it exists on the discretized space. Its complexity is exponential in the dimension of the configuration space, hence it is not suitable for high-dimensional tasks.
 \subsection{Navigation Functions}
 The paths generated by the best-first algorithm are \textbf{not efficient}: local minima are not avoided, the algorithm has to ``fill'' them before escaping. A different approach is to directly build potentials that do not have spurious local minima (i.e., the only minimum is the global one at $\q_g$), such potentials are called \textbf{navigation functions}.\bigskip
 
@@ -3579,7 +3579,7 @@ In human walking the foot-ground contact changes during the gait cycle (heel str
     \end{tikzpicture}
     \caption{Alternating double and single support phases (the dashed footprint is the swing foot). In SS the support polygon is the sole of the support foot.}
 \end{figure}
-\noindent The locomotion problem can be decomposed in four subproblems, at decreasing levels of abstraction:
+\noindent The locomotion problem can be decomposed into four subproblems, at decreasing levels of abstraction:
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[box/.style={draw,rounded corners,fill=blue!5,minimum width=3.6cm,minimum height=0.7cm},>=stealth,node distance=0.45cm]
