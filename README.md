@@ -13,8 +13,9 @@ Below is a list of some of the courses and links to the corresponding notes.
 | [Robotics 2](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Robotics%202/LatexSourceFile/Robotics2.pdf) | Completed | 
 | [Neuroengineering](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Neuroengineering/LatexSourceFile/Neuroengineering.pdf) | Completed | 
 | [Autonomous And Mobile Robotics](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Autonomous%20And%20Mobile%20Robotics/LatexSourceFile/AutonomousAndMobileRobotics.pdf) | Completed | 
-| [Elective in Robotics](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Elective%20in%20Robotics/LatexSourceFile/ElectiveInRobotics.pdf) | In progress | 
 | [Reinforcement Learning](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Reinforcement%20Learning/LatexSourceFile/ReinforcementLearning.pdf) | Completed | 
+| [Elective in Robotics](https://github.com/CasuFrost/university-notes-AIRO/raw/main/Elective%20in%20Robotics/LatexSourceFile/ElectiveInRobotics.pdf) | Module 1: Completed<br>Module 2: In progress |
+
 </div>
 
 **Note 1**: If you use these notes, it is recommended to re-download them frequently, as numerous typing errors are corrected day by day.

@@ -1070,3 +1070,305 @@ where $M_{ua}^\#=M_{ua}^\top(M_{ua}M_{ua}^\top)^{-1}$ is the right pseudoinverse
         \ddq_u=\mathbf a.
     \end{equation}
 \end{boxdefinition}
+\todo{}
+\chapter{Energy Based Control}
+\section{Swing-Up and Catch}
+In this chapter we see how to bring an underactuated system to its upward (unstable) equilibrium by controlling its \textbf{energy}, exploiting the natural dynamics instead of cancelling it. This method is based on the \textit{homoclinic} trajectories of the system, and the control is divided in two stages:\begin{itemize}
+    \item \textbf{Swing-up}: a controller brings the state in a neighborhood of the desired equilibrium.
+    \item \textbf{Catch}: when the state is close enough to the equilibrium, we switch to a \textit{local stabilizing controller} (for example, a linear feedback designed on the approximate linearization).
+\end{itemize}
+The quantity that we want to control is the total mechanical energy:\begin{equation}
+    E(\q,\dq)=\frac{1}{2}\dq^\top M(\q)\dq+\mathcal V(\q).
+\end{equation}
+\begin{boxobservation}{}{}
+    The swing-up controller does \textbf{not} stabilize the system to a point, it stabilizes the system to a particular \textit{trajectory}.
+\end{boxobservation}
+\subsection{Homoclinic Trajectories of the Pendulum}
+Let's start from a fully actuated system, the pendulum without friction, and consider its trajectories in the phase plane $(\theta,\dot\theta)$. We recall that $\theta=0$ is the downward configuration $\theta_{\text{down}}$, while $\theta=\pm\pi$ is the upward configuration $\theta_{\text{up}}$. With $\tau=0$ the energy is conserved, so every trajectory is characterized by a constant \textbf{energy level}.
+\newpage
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth]
+\begin{axis}[width=11cm,height=7cm,axis lines=middle,xlabel={$\theta$},ylabel={$\dot\theta$},xmin=-4.3,xmax=4.3,ymin=-2.9,ymax=2.9,xtick={-3.142,3.142},xticklabels={$\theta_{\text{up}}$,$\theta_{\text{up}}$},xticklabel style={yshift=-8pt},ytick=\empty,samples=150,clip=true]
+\foreach \A in {0.9,1.8}{
+  \addplot[blue,thick,domain=0:360]({2*rad(asin(sin(deg(\A/2))*sin(x)))},{2*sin(deg(\A/2))*cos(x)});
+}
+\addplot[red,very thick,domain=-pi:pi]{2*cos(deg(x/2))};
+\addplot[red,very thick,domain=-pi:pi]{-2*cos(deg(x/2))};
+\addplot[darkgreen,thick,dashed,->] coordinates {(-3.900,2.300)(-3.436,1.949)(-3.031,1.758)(-2.654,1.689)(-2.281,1.713)(-1.895,1.803)(-1.485,1.932)(-1.045,2.063)(-0.580,2.157)(-0.101,2.178)(0.372,2.109)(0.820,1.957)(1.229,1.748)(1.588,1.516)(1.896,1.288)(2.156,1.082)(2.374,0.907)(2.558,0.764)(2.713,0.653)};
+\draw[blue,thick,dotted] (axis cs:-3.142,0) circle [radius=0.32cm];
+\draw[blue,thick,dotted] (axis cs:3.142,0) circle [radius=0.32cm];
+\addplot[only marks,mark=*,mark size=1.5pt] coordinates {(-3.142,0)(0,0)(3.142,0)};
+\node[font=\footnotesize,anchor=north west] at (axis cs:0,0) {$\theta_{\text{down}}$};
+\node[font=\footnotesize,blue,anchor=south west] at (axis cs:0.55,0.55) {$E_1$};
+\node[font=\footnotesize,blue,anchor=south west] at (axis cs:1.2,0.95) {$E_2$};
+\node[font=\footnotesize,red,anchor=north west] at (axis cs:1.5,-1.4) {$E_3=E_{\text{hom}}$};
+\end{axis}
+\end{tikzpicture}
+\caption{Trajectories of the pendulum with $E_1<E_2<E_3$. The two homoclinic trajectories (red) form the separatrix. The swing-up controller brings the state on them (green), the local feedback acts in a neighborhood of the upward equilibrium (dotted circles).}
+\end{figure}
+\begin{boxdefinition}{Homoclinic Trajectory}{}
+    Given an equilibrium $\mathbf x_e$, a trajectory $\mathbf x(t)\ne\mathbf x_e$ is \textbf{homoclinic} if it converges to $\mathbf x_e$ both forward and backward in time:\begin{equation}
+        \lim_{t\rightarrow+\infty}\mathbf x(t)=\lim_{t\rightarrow-\infty}\mathbf x(t)=\mathbf x_e.
+    \end{equation}
+\end{boxdefinition}
+\noindent For the pendulum $\mathbf x_e=(\theta_{\text{up}},0)$, and there are two homoclinic trajectories (one for each direction of rotation), that together form the \textbf{separatrix}. A homoclinic trajectory corresponds to a particular energy level $E_{\text{hom}}$, hence bringing the state on it means making the energy converge to that level:\begin{equation}
+    E\rightarrow E_{\text{hom}}.
+\end{equation}
+\subsection{Energy Control of the Pendulum}
+We want to define a control law such that $E\rightarrow E_{\text{hom}}$. First of all, what is the value of $E_{\text{hom}}$? Since the energy is constant along the homoclinic trajectory, and the trajectory converges to the upward equilibrium, its energy is the one of the equilibrium:\begin{equation}
+    E_{\text{hom}}=E_{\text{top}}=E(\theta_{\text{up}},0)=m_pgl_c.
+\end{equation}
+The idea is the following:\begin{itemize}
+    \item if $E<E_{\text{hom}}$, we have to \textit{pump} energy into the system,
+    \item if $E>E_{\text{hom}}$, we have to \textit{dissipate} energy.
+\end{itemize}
+We know that $\dot E=\tau\dot\theta$, so the sign of $\tau\dot\theta$ determines if the energy increases or decreases.
+\begin{boxdefinition}{Energy Based Swing-Up}{}
+    Given a gain $k>0$, the swing-up control law for the pendulum is:\begin{equation}\label{swing_up_law}
+        \boxed{\tau=\operatorname{sat}\left(-k(E-E_{\text{top}})\dot\theta\right)}
+    \end{equation}
+    where $\operatorname{sat}$ is the saturation function, that limits the torque in $[-\tau_{\max},\tau_{\max}]$.
+\end{boxdefinition}
+\noindent When the torque is not saturated, the derivative of the energy is:\begin{equation}
+    \dot E = \tau\dot\theta=-k(E-E_{\text{top}})\dot\theta^2
+\end{equation}
+so $E$ increases if $E<E_{\text{top}}$ and decreases if $E>E_{\text{top}}$. What happens if the torque is limited, $|\tau|\le\tau_{\max}$? The saturation does not change the sign of $\tau$, hence the energy still moves in the right direction: without dissipation we can still bring the pendulum to the ideal motion, by giving a small torque at each swing until the homoclinic trajectory is reached.
+\begin{boxobservation}{}{}
+    If the pendulum is at rest ($\dot\theta=0$) in the downward equilibrium, the control law in Equation \eqref{swing_up_law} gives $\tau=0$: a small initial perturbation is needed to start the swing-up.
+\end{boxobservation}
+\subsection{Energy Control of the Pendubot}
+How does this work for the pendubot? The desired equilibrium is the one with both links pointing upward, $\q_e=(\pi \ 0)^\top$, and it can be made (locally) asymptotically stable through feedback. Let $E_{\text{top}}=E(\q_e,\mathbf 0)=a+b$ be its energy.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[thick]
+    % downward
+    \draw (-0.4,0) -- (0.4,0);
+    \draw[very thick] (0,0) -- (0,-1) -- (0,-2);
+    \filldraw (0,0) circle (3pt) node[above=3pt] {\footnotesize actuated};
+    \filldraw[fill=white] (0,-1) circle (2.5pt) node[right=3pt] {\footnotesize passive};
+    \filldraw[fill=white] (0,-2) circle (4pt);
+    \node at (0,-2.6) {\footnotesize start};
+    % upward
+    \draw (4.6,-2) -- (5.4,-2);
+    \draw[very thick] (5,-2) -- (5,-1) -- (5,0);
+    \filldraw (5,-2) circle (3pt) node[right=9pt] {\footnotesize actuated};
+    \filldraw[fill=white] (5,-1) circle (2.5pt) node[right=3pt] {\footnotesize passive};
+    \filldraw[fill=white] (5,0) circle (4pt);
+    \node at (5,-2.6) {\footnotesize desired equilibrium, $E=E_{\text{top}}$};
+    \draw[->,>=stealth] (1.8,-1) -- (3.8,-1) node[midway,above] {$\tau$};
+\end{tikzpicture}
+\end{figure}
+\noindent We look for a torque $\tau$ such that $E\rightarrow E_{\text{top}}$, but this is not sufficient: the upward equilibrium is \textbf{not} the only state such that $E=E_{\text{top}}$. The solution is to use the homoclinic trajectory \textit{together with the zero dynamics}: we also constrain the motion of the actuated joint, by requiring that the first link stays in the upward position. The state must converge to the set:\begin{equation}
+    \Theta = \{(\q,\dq) \ : \ \underbrace{E=E_{\text{top}}}_{\text{homoclinic}}, \ \underbrace{q_1=\pi, \ \dot q_1=0}_{\text{zero dynamics}}\}.
+\end{equation}
+When $q_1=\pi$ and $\dot q_1=0$, the remaining dynamics is the one of a \textit{pendulum} (the second link), and the condition $E=E_{\text{top}}$ becomes:\begin{equation}
+    \frac{1}{2}(I_2+m_2l_{c2}^2)\dot q_2^2=b(1-\cos q_2)
+\end{equation}
+that is exactly its homoclinic trajectory, converging to the upward equilibrium.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth, thick]
+    \draw[fill=light-gray] (0,0) -- (5,0) -- (6.6,2.4) -- (1.6,2.4) -- cycle;
+    \node[below] at (3.6,0) {\footnotesize zero dynamics ($q_1=\pi$, $\dot q_1=0$)};
+    \draw[->] (-0.6,0) -- (-0.6,2.8);
+    \draw[red,very thick] (3.3,1.2) ellipse (1.3 and 0.6);
+    \node[red] at (3.3,1.2) {\footnotesize homoclinic};
+    \draw[blue,->] (5.6,3.4) .. controls (3.6,3.2) and (1,2.2) .. (1.4,1.1)
+        .. controls (1.7,0.2) and (4.6,0.1) .. (4.9,1.1)
+        .. controls (5,1.8) and (4,2) .. (3.3,1.82);
+    \filldraw (5.6,3.4) circle (1.5pt) node[right] {$\mathbf x_0$};
+\end{tikzpicture}
+\end{figure}
+\noindent The convergence to $\Theta$ is proved by defining a Lyapunov function $V(\q,\dq)$ such that:\begin{equation}
+    V(\q,\dq)\ge 0,\qquad \dot V\le 0
+\end{equation}
+that is zero only on $\Theta$. Since $\dot V$ is only negative semi-definite, we need \textbf{LaSalle's theorem} to conclude.
+
+The same procedure can be applied to the \textit{acrobot}, with an appropriate choice of the zero dynamics, and also to the \textit{cart-pendulum}.
+\section{Floating Base Dynamics}
+Now we consider robots that are not fixed to the ground, such as humanoids. Let $W$ be the world frame, and $B$ the base frame, attached to a body of the robot (the floating base).
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth, thick]
+    % world frame
+    \draw[->] (0,0) -- (0.9,0);
+    \draw[->] (0,0) -- (0,0.9);
+    \draw[->] (0,0) -- (-0.5,-0.45);
+    \node[below right] at (0,0) {$W$};
+    % humanoid
+    \draw (4,3.05) circle (0.25);
+    \draw (3.65,1.6) rectangle (4.35,2.8);
+    \draw (3.65,2.7) -- (3.1,2.2) -- (2.8,2.7);
+    \draw (4.35,2.7) -- (4.9,2.2) -- (5.2,2.7);
+    \draw (3.8,1.6) -- (3.6,0.8) -- (3.7,0) -- (3.45,0);
+    \draw (4.2,1.6) -- (4.4,0.8) -- (4.3,0) -- (4.55,0);
+    % base frame
+    \draw[->,blue] (4,2.1) -- (4.6,2.1);
+    \draw[->,blue] (4,2.1) -- (4,2.65);
+    \draw[->,blue] (4,2.1) -- (3.72,1.8);
+    \node[blue,right] at (4.55,1.9) {$B$};
+    \draw[->,dashed] (0,0) -- (3.93,2.06) node[midway,above left] {$\mathbf p_b$};
+\end{tikzpicture}
+\end{figure}
+\noindent The configuration is:\begin{equation}
+    \q=\begin{pmatrix}
+        \mathbf p_b\\ \boldsymbol{\Phi}_b\\ \q_j
+    \end{pmatrix}\in\R^{n_j+6}
+\end{equation}
+where:\begin{itemize}
+    \item $\mathbf p_b\in\R^3$ is the position of the base frame,
+    \item $\boldsymbol{\Phi}_b\in\R^3$ is the orientation of the base frame (e.g., Euler angles),
+    \item $\q_j\in\R^{n_j}$ are the joint variables. The robot has $n_j$ joints and $n_j+1$ bodies.
+\end{itemize}
+The \textbf{generalized velocities} are:\begin{equation}
+    \mathbf v=\begin{pmatrix}
+        \dot{\mathbf p}_b\\ \bomega_b\\ \dq_j
+    \end{pmatrix}
+\end{equation}
+where $\bomega_b$ is the angular velocity of the base. Notice that $\mathbf v\ne\dq$, since $\bomega_b\ne\dot{\boldsymbol{\Phi}}_b$.
+\begin{boxnotation}{}{}
+    In this section $\mathbf v$ denotes the generalized velocities, not the virtual input of the feedback linearization, and $N(\q)$ will denote the matrix that maps $\mathbf v$ to $\dq$, not the basis of $\ker B^\top(\q)$.
+\end{boxnotation}
+\subsection{Rotation Matrices and Angular Velocity}
+Let $R_b(\boldsymbol{\Phi}_b)$ be the rotation matrix that describes the orientation of the base, it transforms a vector from the base frame to the world frame:\begin{equation}
+    \underbrace{{}^w\mathbf u}_{\text{in world frame}}=R_b(\boldsymbol{\Phi}_b)\underbrace{{}^b\mathbf u}_{\text{in base frame}},\qquad R_bR_b^\top=I.
+\end{equation}
+\begin{boxnotation}{}{}
+    Given $\mathbf a=(a_1 \ a_2 \ a_3)^\top$, we denote $[\mathbf a]_\times$ the skew-symmetric matrix such that $[\mathbf a]_\times\mathbf b=\mathbf a\times\mathbf b$:\begin{equation}
+        [\mathbf a]_\times=\begin{pmatrix}
+            0&-a_3&a_2\\
+            a_3&0&-a_1\\
+            -a_2&a_1&0
+        \end{pmatrix}.
+    \end{equation}
+    The inverse operation is the \textit{vee} operator: $([\mathbf a]_\times)^\vee=\mathbf a$.
+\end{boxnotation}
+\noindent The derivative of the rotation matrix is related to the angular velocity:\begin{equation}\label{R_b_dot}
+    \boxed{\dot R_b=[\bomega_b]_\times R_b}\implies \boxed{[\bomega_b]_\times=\dot R_bR_b^\top}.
+\end{equation}
+Our goal is to write the dynamics in terms of $(\q,\mathbf v)$ instead of $(\q,\dq)$, so we need the relation between $\dq$ and $\mathbf v$. By the chain rule:\begin{equation}
+    \dot R_b=\frac{\partial R_b(\boldsymbol{\Phi}_b)}{\partial\boldsymbol{\Phi}_b}\cdot\dot{\boldsymbol{\Phi}}_b
+\end{equation}
+$\dot R_b$ is \textit{linear} in $\dot{\boldsymbol{\Phi}}_b$, and from Equation \eqref{R_b_dot} $\bomega_b$ is linear in $\dot R_b$, hence there exists a matrix $E(\boldsymbol{\Phi}_b)$ (not to be confused with the energy) such that:\begin{equation}
+    \boxed{\bomega_b=E(\boldsymbol{\Phi}_b)\dot{\boldsymbol{\Phi}}_b}
+\end{equation}
+$E(\boldsymbol{\Phi}_b)$ is invertible, away from the singularities of the chosen representation of the orientation. So we can write:\begin{equation}
+    \dq=\begin{pmatrix}
+        \dot{\mathbf p}_b\\ \dot{\boldsymbol{\Phi}}_b\\ \dq_j
+    \end{pmatrix}=\underbrace{\begin{pmatrix}
+        I_3&O&O\\
+        O&E^{-1}(\boldsymbol{\Phi}_b)&O\\
+        O&O&I_{n_j}
+    \end{pmatrix}}_{N(\q)}\begin{pmatrix}
+        \dot{\mathbf p}_b\\ \bomega_b\\ \dq_j
+    \end{pmatrix}\implies \boxed{\dq=N(\q)\mathbf v}.
+\end{equation}
+\subsection{Velocities of the Links}
+We want to express the linear and angular velocity of each link as a function of $\mathbf v$. Let $\mathbf r_{ci}$ be the position of the CoM of the $i$-th link in the world frame:\begin{equation}
+    \mathbf r_{ci}(\q)=\begin{pmatrix}
+        x_{ci}(\q)\\ y_{ci}(\q)\\ z_{ci}(\q)
+    \end{pmatrix},\qquad i=0,\dots,n_j
+\end{equation}
+where $i=0$ is the base. We differentiate:\begin{equation}
+    \dot{\mathbf r}_{ci}=\underbrace{\frac{\partial\mathbf r_{ci}}{\partial\q}}_{\tilde J_{vi}(\q)}\dq=\underbrace{\tilde J_{vi}(\q)N(\q)}_{J_{vi}(\q)}\mathbf v.
+\end{equation}
+The same can be done for the angular velocity $\bomega_i$, so:\begin{align}
+    &\dot{\mathbf r}_{ci}=J_{vi}(\q)\mathbf v\\
+    &\bomega_i=J_{\omega i}(\q)\mathbf v.
+\end{align}
+\subsection{Dynamic Model}
+The kinetic and potential energy are:\begin{equation}
+    \mathcal T=\sum_{i=0}^{n_j}\left(\frac{1}{2}m_i\|\dot{\mathbf r}_{ci}\|^2+\frac{1}{2}\bomega_i^\top I_{ci}\bomega_i\right),\quad
+    \mathcal V(\q)=\sum_{i=0}^{n_j}m_igz_{ci}(\q).
+\end{equation}
+By substituting the velocities of the links we get:\begin{equation}
+    \mathcal T(\q,\mathbf v)=\frac{1}{2}\mathbf v^\top M(\q)\mathbf v,\qquad M(\q)=\sum_{i=0}^{n_j}\left(m_iJ_{vi}^\top J_{vi}+J_{\omega i}^\top I_{ci}J_{\omega i}\right)
+\end{equation}
+where $I_{ci}$ is constant if $\bomega_i$ is expressed in the frame of the $i$-th link. The Euler-Lagrange equations need the Lagrangian as a function of $(\q,\dq)$, so we define:\begin{equation}
+    \tilde{\mathcal L}(\q,\dq)=\mathcal L(\q,N^{-1}(\q)\dq)
+\end{equation}
+and we obtain the model:\begin{equation}
+    \tilde M(\q)\ddq+\tilde C(\q,\dq)\dq+\tilde{\mathbf G}(\q)=\mathbf F_q
+\end{equation}
+where $\mathbf F_q$ are the generalized forces acting on $\q$. We want to write it as a function of $\mathbf v$, so we substitute $\dq=N\mathbf v$ and $\ddq=N\dot{\mathbf v}+\dot N\mathbf v$:\begin{equation}\label{model_Fq}
+    \tilde MN\dot{\mathbf v}+(\tilde M\dot N+\tilde CN)\mathbf v+\tilde{\mathbf G}=\mathbf F_q.
+\end{equation}
+Which are the generalized forces $\mathbf F_v$ associated to $\mathbf v$? The \textbf{power does not change} with the choice of the velocities:\begin{equation}
+    P=\mathbf F_q^\top\dq=\mathbf F_q^\top N\mathbf v=\mathbf F_v^\top\mathbf v\implies \boxed{\mathbf F_v=N^\top\mathbf F_q}
+\end{equation}
+so we pre-multiply Equation \eqref{model_Fq} by $N^\top$:\begin{equation}
+    \bar M(\q)\dot{\mathbf v}+\bar C(\q,\mathbf v)\mathbf v+\bar{\mathbf G}(\q)=\mathbf F_v
+\end{equation}
+where:\begin{align}
+    &\bar M=N^\top\tilde MN\\
+    &\bar C=N^\top(\tilde M\dot N+\tilde CN)\\
+    &\bar{\mathbf G}=N^\top\tilde{\mathbf G}.
+\end{align}
+Notice that $\bar M$ is exactly the matrix $M(\q)$ that appears in $\mathcal T(\q,\mathbf v)$, from now on we drop the bars.
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[>=stealth, thick, block/.style={draw,align=center,minimum width=4.6cm,minimum height=1.2cm}]
+    \node[block] (dq) at (0,0) {coordinate velocities\\$\dq$};
+    \node[block] (v) at (7,0) {generalized velocities\\$\mathbf v$};
+    \node[block] (Fq) at (0,-2.2) {generalized forces\\$\mathbf F_q$};
+    \node[block] (Fv) at (7,-2.2) {generalized forces\\$\mathbf F_v$};
+    \draw[->] ([yshift=6pt]dq.east) -- ([yshift=6pt]v.west) node[midway,above] {$N^{-1}$};
+    \draw[->] ([yshift=-6pt]v.west) -- ([yshift=-6pt]dq.east) node[midway,below] {$N$};
+    \draw[->] (Fq) -- (Fv) node[midway,above] {$N^\top$};
+    \draw (dq) -- (Fq);
+    \draw (v) -- (Fv);
+    \draw[<->] (Fq.south) -- ++(0,-0.4) -| (Fv.south) node[pos=0.25,below] {same power};
+\end{tikzpicture}
+\end{figure}
+\subsection{Generalized Forces}
+Let's see which generalized forces act on the robot:\begin{itemize}
+    \item \textbf{Joint torques} $\btau\in\R^{n_j}$: their power is $\btau^\top\dq_j=\btau^\top S\mathbf v$, where\begin{equation}
+        S=\begin{pmatrix}
+            O_{n_j\times 6}&I_{n_j}
+        \end{pmatrix}
+    \end{equation}
+    is the \textit{selection matrix}, hence\begin{equation}
+        \mathbf F_{v,\text{act}}=S^\top\btau.
+    \end{equation}
+    \item \textbf{Contact forces} $\blambda$: let $J_c(\q)$ be the Jacobian of the contact points\begin{equation}
+        \mathbf F_{v,\text{con}}=J_c^\top(\q)\blambda.
+    \end{equation}
+    \item \textbf{External wrench} $\mathbf w_{\text{ext}}$, composed of a force and a torque applied on a link $i$:\begin{equation}
+        \mathbf F_{v,\text{ext}}=J_{\text{ext}}^\top(\q)\mathbf w_{\text{ext}},\qquad \mathbf w_{\text{ext}}=\begin{pmatrix}
+            \mathbf f_{\text{ext}}\\ \btau_{\text{ext}}
+        \end{pmatrix},\quad J_{\text{ext}}=\begin{pmatrix}
+            J_{vi}(\q)\\ J_{\omega i}(\q)
+        \end{pmatrix}.
+    \end{equation}
+\end{itemize}
+\begin{boxdefinition}{Floating Base Dynamics}{}
+    The dynamic model of a floating base robot is:\begin{equation}\label{floating_base}
+        \boxed{\begin{cases}
+            M(\q)\dot{\mathbf v}+C(\q,\mathbf v)\mathbf v+\mathbf G(\q)=S^\top\btau+J_c^\top(\q)\blambda+J_{\text{ext}}^\top(\q)\mathbf w_{\text{ext}}\\
+            \dq=N(\q)\mathbf v
+        \end{cases}}
+    \end{equation}
+\end{boxdefinition}
+\subsection{Contact Constraints}
+In many problems the contact forces $\blambda$ are \textbf{unknown}. Let $n=n_j+6$ be the dimension of $\mathbf v$, and $n_c$ the number of contact constraints, i.e. the dimension of $\blambda$. The first line of Equation \eqref{floating_base} gives $n$ equations, but there are $n+n_c$ unknowns ($\dot{\mathbf v}$ and $\blambda$): we don't have enough equations to solve for $\blambda$.
+
+The missing equations come from the \textbf{contact}: the contact points $\mathbf r_c(\q)$ must stay fixed in the position $\mathbf r_c^*$:\begin{equation}
+    \mathbf r_c(\q)-\mathbf r_c^*=\mathbf 0
+\end{equation}
+we differentiate twice:\begin{align}
+    &J_c(\q)\mathbf v=\mathbf 0\implies\\
+    &\dot J_c\mathbf v+J_c\dot{\mathbf v}=\mathbf 0.
+\end{align}
+These are $n_c$ additional equations, that together with the dynamic model form a linear system in $\dot{\mathbf v}$ and $\blambda$:\begin{equation}
+    \boxed{\underbrace{\begin{pmatrix}
+        M&-J_c^\top\\
+        J_c&O
+    \end{pmatrix}}_{\text{invertible}}\begin{pmatrix}
+        \dot{\mathbf v}\\ \blambda
+    \end{pmatrix}=\begin{pmatrix}
+        -C\mathbf v-\mathbf G+S^\top\btau+J_{\text{ext}}^\top\mathbf w_{\text{ext}}\\
+        -\dot J_c\mathbf v
+    \end{pmatrix}}
+\end{equation}
+The matrix is invertible if $J_c$ has full row rank, i.e. if the contact constraints are independent. In this case we can solve for $\blambda$.
